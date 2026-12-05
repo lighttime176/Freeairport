@@ -1,4 +1,4 @@
-name: run_signup
+name: run_lj
 
 on:
   # 手动触发（验证阶段用这个）
