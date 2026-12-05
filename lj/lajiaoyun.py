@@ -22,6 +22,7 @@ import email as email_lib
 import imaplib
 import logging
 import os
+import random
 import re
 import time
 import traceback
@@ -236,7 +237,7 @@ def connect_mailbox(logger):
 
 
 def get_known_mail_ids(logger):
-    """记录点击发送验证码之前已有的邮件 ID，避免误用旧验证码。"""
+    """记录点击发送验证码之前 INBOX 里已有的邮件 ID，避免误用旧验证码。"""
     server = connect_mailbox(logger)
     try:
         typ, data = server.search(None, 'ALL')
@@ -251,11 +252,27 @@ def get_known_mail_ids(logger):
             pass
 
 
-def wait_for_code(logger, known_ids, timeout=None):
-    """
-    轮询收件箱直到拿到验证码。
+def _dump_recent_mails(server, logger, known_ids):
+    """超时后打印 INBOX 最近 3 封的主题，用来判断有没有新邮件进来。"""
+    logger.warning("[诊断] 超时，列出 INBOX 最近邮件:")
+    try:
+        typ, data = server.search(None, 'ALL')
+        ids = data[0].split() if data and data[0] else []
+        for num in ids[-3:]:
+            typ, fetch_data = server.fetch(num, '(RFC822)')
+            msg = email_lib.message_from_bytes(fetch_data[0][1])
+            subject = _decode_header(msg['subject'])
+            flag = '旧' if num in known_ids else '新'
+            logger.warning(
+                f"[诊断]   {flag} {msg['date'] or ''} | {subject[:70]}")
+    except Exception as e:
+        logger.warning(f"[诊断] 读取最近邮件失败: {e}")
 
-    注意：关键词只作为「优先挑选」的信号，不再作为硬过滤条件。
+
+def wait_for_code(logger, known_ids, timeout=None):
+    """轮询 INBOX 直到拿到验证码。
+
+    关键词只作为「优先挑选」的信号，不再作为硬过滤条件。
     站点换邮件模板（比如去掉「轻语」二字）时，只要正文有 6 位数字就能取到。
     """
     server = connect_mailbox(logger)
@@ -270,7 +287,9 @@ def wait_for_code(logger, known_ids, timeout=None):
             for num in candidate_ids:
                 typ, fetch_data = server.fetch(num, '(RFC822)')
                 msg = email_lib.message_from_bytes(fetch_data[0][1])
-                content = f"{_decode_header(msg['subject'])}\n{_get_body(msg)}"
+                subject = _decode_header(msg['subject'])
+                logger.info(f"[诊断] 新邮件主题: {subject[:80]}")
+                content = f"{subject}\n{_get_body(msg)}"
                 match = re.search(CODE_PATTERN, content)
                 if not match:
                     continue
@@ -285,6 +304,7 @@ def wait_for_code(logger, known_ids, timeout=None):
                 return code
             logger.info(f"等待邮箱中，剩余 {int(deadline - time.time())} S")
             time.sleep(POLL_INTERVAL)
+        _dump_recent_mails(server, logger, known_ids)
         return None
     finally:
         try:
@@ -421,6 +441,18 @@ class LajiaoyunSignup:
         time.sleep(2)
         self.screenshot("打开网页")
 
+    @staticmethod
+    def _human_pause(min_s=0.4, max_s=1.3):
+        """随机真人停顿，避免毫秒级连续操作暴露自动化。"""
+        time.sleep(random.uniform(min_s, max_s))
+
+    @staticmethod
+    def _type_slowly(ele, text, min_s=0.03, max_s=0.11):
+        """逐字符输入，模拟真人打字节奏（DrissionPage 的 input 不支持 interval）。"""
+        for ch in text:
+            ele.input(ch)
+            time.sleep(random.uniform(min_s, max_s))
+
     def fill_form(self):
         email_ele = self._find([
             'css=input[placeholder="邮箱"]',
@@ -429,16 +461,20 @@ class LajiaoyunSignup:
             'css=input[name*=email i]',
         ])
         local_part, _, suffix = self.sign_email.rpartition('@')
-        email_ele.input(local_part)
+        # 真人打字不是一瞬间完成的：逐字符输入
+        self._type_slowly(email_ele, local_part)
+        self._human_pause()
         self._select_email_domain('@' + suffix)
         self.logger.info(f"输入邮箱成功: {self.sign_email}")
         self.screenshot("输入邮箱")
 
         pwd_eles = self.tab.eles('css=input[type=password]', timeout=3)
         if pwd_eles:
-            pwd_eles[0].input(PASSWORD)
+            self._human_pause()
+            self._type_slowly(pwd_eles[0], PASSWORD)
+            self._human_pause()
             if len(pwd_eles) > 1:
-                pwd_eles[1].input(PASSWORD)
+                self._type_slowly(pwd_eles[1], PASSWORD)
             self.logger.info("输入密码完成")
 
         checkbox = self._find([
@@ -446,6 +482,7 @@ class LajiaoyunSignup:
             'text=我已阅读并同意',
         ], required=False)
         if checkbox:
+            self._human_pause(0.6, 1.5)
             try:
                 checkbox.click(by_js=True)
             except Exception:
@@ -453,14 +490,71 @@ class LajiaoyunSignup:
             self.logger.info("点击我同意")
         self.screenshot("点击我同意")
 
+    def _collect_send_diagnostics(self):
+        """采集「点完发送验证码」之后的现场，用于判断站点到底受理了没有。
+
+        记录三样东西：
+        1) 网络接口响应（状态码 + body 片段）
+        2) 页面上的提示文字（Ant Design message / alert / toast）
+        3) 发送按钮当前文本（进入 60s 倒计时 = 请求被受理）
+        """
+        # 1) 接口响应
+        try:
+            for _ in range(8):
+                try:
+                    res = self.tab.listen.wait(timeout=1).response
+                except Exception:
+                    break
+                body = res.body
+                body = body if isinstance(body, str) else str(body)
+                self.logger.info(
+                    f"[诊断] 发码接口: {str(res.url)[:150]} => {body[:400]}")
+        except Exception as e:
+            self.logger.warning(f"[诊断] 采集接口响应失败: {e}")
+
+        # 2) 页面提示文字
+        try:
+            tips = self.tab.run_js("""
+                return Array.from(document.querySelectorAll(
+                  '.ant-message, .ant-notification, .ant-alert, [class*=toast], [class*=message]'
+                )).map(function(e){return (e.innerText||'').trim();})
+                  .filter(function(t){return t.length>0;}).slice(0,8);
+            """)
+            if tips:
+                self.logger.warning(f"[诊断] 页面提示: {tips}")
+            else:
+                self.logger.info("[诊断] 页面无可见提示")
+        except Exception as e:
+            self.logger.warning(f"[诊断] 抓页面提示失败: {e}")
+
+        # 3) 按钮状态（倒计时说明请求受理）
+        try:
+            btn = (self._find_button_by_text('发送验证码', timeout=1)
+                   or self._find_button_by_text('重新发送', timeout=1)
+                   or self._find_button_by_text('获取验证码', timeout=1))
+            text = (btn.text or '').strip() if btn else ''
+            self.logger.info(f"[诊断] 发送按钮当前文本: {text!r}")
+            if re.search(r'\d+\s*s|\d+秒|重新发送', text):
+                self.logger.info("[诊断] 按钮进入倒计时，发码请求已被站点受理")
+            else:
+                self.logger.warning("[诊断] 按钮无倒计时，发码请求可能未被受理")
+        except Exception as e:
+            self.logger.warning(f"[诊断] 检查按钮状态失败: {e}")
+
     def send_code(self):
         btn = (self._find_button_by_text('发送验证码')
                or self._find_button_by_text('获取验证码'))
         if not btn:
             raise ValueError("未找到发送验证码按钮")
+        # 点击前开监听，抓发码接口的返回（targets='api' 覆盖绝大多数后端接口）
+        try:
+            self.tab.listen.start(targets='api')
+        except Exception:
+            pass
         btn.click()
         self.logger.info("发送验证码按钮已点击")
         time.sleep(3)
+        self._collect_send_diagnostics()
         self.screenshot("发完邮件")
 
     def submit(self):
