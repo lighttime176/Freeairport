@@ -3,11 +3,11 @@ name: run_lj
 on:
   # 手动触发（验证阶段用这个）
   workflow_dispatch:
-    inputs:
-      name:
-        description: 'Name'
-        required: true
-        default: '邮箱'
+    # inputs:
+    #   name:
+    #     description: 'Name'
+    #     required: true
+    #     default: '邮箱'
   # 确认无误后取消下面两行注释，开启定时（每 12 小时）
   # schedule:
   #   - cron: '0 */12 * * *'
