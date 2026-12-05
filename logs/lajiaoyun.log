@@ -35,3 +35,29 @@
 2026-12-05 11:49:46,516 - INFO - Clash 配置已保存: /home/runner/work/Freeairport/Freeairport/output/lajiaoyun.yaml
 2026-12-05 11:49:46,516 - INFO - 结果已写入: /home/runner/work/Freeairport/Freeairport/output/results.txt
 2026-12-05 11:49:47,526 - INFO - 浏览器已关闭，主流程结束
+2026-12-05 14:35:30,569 - INFO - 从原仓库读取邮箱池成功，共 100 个
+2026-12-05 14:35:30,570 - INFO - 准备注册邮箱: b1gfjyiji7@outlook.com（序号 5）
+2026-12-05 14:35:30,571 - INFO - 浏览器使用全新用户目录: /tmp/lj_lajiaoyun_2655_1258
+2026-12-05 14:35:30,572 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/lj/lajiaoyun.py", line 580, in run
+    self.browser, self.tab = launch_browser(self.logger)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Freeairport/Freeairport/lj/lajiaoyun.py", line 337, in launch_browser
+    browser = ChromiumPage(co)
+              ^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/DrissionPage/_pages/chromium_page.py", line 23, in __new__
+    browser = Chromium(addr_or_opts=addr_or_opts)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/DrissionPage/_base/chromium.py", line 41, in __new__
+    is_headless, browser_id, is_exists, ws_only = run_browser(opt)
+                                                  ^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/DrissionPage/_base/chromium.py", line 501, in run_browser
+    is_exists = connect_browser(chromium_options)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/DrissionPage/_functions/browser.py", line 30, in connect_browser
+    ip, port = address.split(':')
+    ^^^^^^^^
+ValueError: not enough values to unpack (expected 2, got 1)
+
+2026-12-05 14:35:30,572 - INFO - 失败标记已写入 output/FAILED.txt
