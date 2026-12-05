@@ -1,51 +1,86 @@
-# This workflow will install Python dependencies, run tests and lint with a single version of Python
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
-
-name: run_ff
+name: run_signup
 
 on:
-  #schedule:
-    # 设置启动时间，为 UTC 时间, UTC23点 对应北京时间早7点
-    #- cron : '0 0 */2 * *'
+  # 手动触发（验证阶段用这个）
   workflow_dispatch:
+    inputs:
+      name:
+        description: 'Name'
+        required: true
+        default: '邮箱'
+  # 确认无误后取消下面两行注释，开启定时（每 12 小时）
+  # schedule:
+  #   - cron: '0 */12 * * *'
 
+# 需要写权限，把推进后的 counter.txt 推回仓库
 permissions:
   contents: write
-  pull-requests: write
-  issues: write
-  repository-projects: write
 
 jobs:
-  build:
-
-    runs-on: macOS-15
+  run-signup:
+    runs-on: ubuntu-latest
     env:
       TZ: Asia/Shanghai
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v3
-      with:
-        python-version: "3.12"
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-    - name: Run python code
-      run: |
-        python ff.py
-      env:
-        APP_ID: ${{ secrets.APP_ID }}
-        ydyp: ${{ secrets.ydyp }}
-    - name: commit files
-      run: |
+      # 拉取代码（仓库里只有 lajiaoyun.py / run.yml / counter.txt）
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      # 设置 Python 3.12
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 安装中文字体（截图用）
+      - name: Install Chinese Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+          sudo fc-cache -f -v
+
+      # 设置 UTF-8 编码
+      - name: Set UTF-8 Environment
+        run: |
+          echo "LANG=zh_CN.UTF-8" >> $GITHUB_ENV
+          echo "LC_ALL=C.UTF-8" >> $GITHUB_ENV
+          echo "PYTHONUTF8=1" >> $GITHUB_ENV
+          echo "PYTHONIOENCODING=utf-8" >> $GITHUB_ENV
+
+      # 安装依赖（不需要 requirements.txt）
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install DrissionPage requests
+
+      # 运行注册脚本（counter.txt 从仓库读取，跑完自动 +1 写回）
+      - name: Run signup
+        run: python lajiaoyun.py "${{ github.event.inputs.name }}"
+        env:
+          ydyp: ${{ secrets.ydyp }}
+          SC_KEY: ${{ secrets.SC_KEY }}
+          BROWSER_PATH: /usr/bin/google-chrome
+
+      # 把推进后的 counter.txt 提交回仓库（用 GitHub 自带的 GITHUB_TOKEN，无需额外密钥）
+      - name: Commit counter
+        if: success()
+        run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add -A
-          git diff-index --quiet HEAD || (git commit -a -m "updated logs" --allow-empty)
-          
-    - name: push changes
-      uses: ad-m/github-push-action@v0.8.0
-      with:
-          github_token: ${{ secrets.TOKEN }}
-          branch: main 
+          git add counter.txt
+          if ! git diff-index --quiet HEAD --; then
+            git commit -m "Update counter [skip ci]"
+            git push
+          fi
+
+      # 上传运行产物（订阅链接是账号凭证，不提交进仓库）
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signup-output
+          path: |
+            output/
+            logs/
+          if-no-files-found: ignore
