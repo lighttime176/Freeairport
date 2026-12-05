@@ -63,25 +63,17 @@ jobs:
           ydyp: ${{ secrets.ydyp }}
           BROWSER_PATH: /usr/bin/google-chrome
 
-      # 把推进后的 counter.txt 提交回仓库（用 GitHub 自带的 GITHUB_TOKEN，无需额外密钥）
-      - name: Commit counter
-        if: success()
+      # 提交所有修改
+      - name: Commit all changes
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add counter.txt
-          if ! git diff-index --quiet HEAD --; then
-            git commit -m "Update counter [skip ci]"
-            git push
-          fi
-
-      # 上传运行产物（订阅链接是账号凭证，不提交进仓库）
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
+          git add -A
+          git diff-index --quiet HEAD || git commit -m "Update all modified files"
+  
+      # 推送到 main 分支
+      - name: Push changes
+        uses: ad-m/github-push-action@v0.8.0
         with:
-          name: signup-output
-          path: |
-            output/
-            logs/
-          if-no-files-found: ignore
+          github_token: ${{ secrets.TOKEN }}
+          branch: main
