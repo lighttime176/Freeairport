@@ -58,7 +58,7 @@ IMAP_RECENT_COUNT = 5
 
 CODE_PATTERN = r"\b(\d{6})\b"
 CODE_KEYWORDS = ("轻语", "验证码")
-WAIT_SECONDS = 60
+WAIT_SECONDS = 120
 POLL_INTERVAL = 3
 
 # ==========================================
