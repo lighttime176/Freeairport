@@ -1,0 +1,534 @@
+# -*- coding: utf-8 -*-
+"""
+轻语机场自动注册（单文件版）
+==========================================
+站点：https://www.lajiaoyun.xyz/#/register
+
+风格沿用 Freeairport：编号分节 + 中文注释 + 截图存证
++ 异常推送 + finally 关浏览器。
+
+本版本需要上传到仓库的文件：
+- lajiaoyun.py（本文件）
+- .github/workflows/run.yml
+- counter.txt（计数器，可手动修改，脚本跑完自动推进并推回）
+
+数据读取：
+- email.txt 不放在本地，运行时从原仓库 raw 地址在线读取
+- 已注册过的邮箱在 SKIP_EMAILS 里跳过
+- 仅用环境变量传敏感信息（ydyp / SC_KEY）
+"""
+import ast
+import email as email_lib
+import imaplib
+import logging
+import os
+import re
+import time
+import traceback
+from email.header import decode_header
+
+import requests
+from DrissionPage import ChromiumOptions, ChromiumPage
+
+# ==========================================
+# 1. 站点配置
+# ==========================================
+SITE_NAME = "lajiaoyun"
+REGISTER_URL = "https://www.lajiaoyun.xyz/#/register"
+LOGIN_URL = "https://www.lajiaoyun.xyz/#/login"
+PASSWORD = "11111111"
+EMAIL_DOMAIN = "@outlook.com"
+
+# 邮箱池直接读原仓库的 email.txt（不用上传这个文件）
+EMAIL_SOURCE_URL = (
+    "https://raw.githubusercontent.com/lighttime176/Freeairport/main/email.txt"
+)
+# 已经注册成功的邮箱，从池子里跳过（原仓库的 email.txt 改不了）
+SKIP_EMAILS = {"f1rytym78", "e1gbfgh55"}
+
+# ==========================================
+# 2. 收件邮箱（IMAP 读验证码）
+# ==========================================
+IMAP_HOST = "imap.163.com"
+IMAP_PORT = 993
+IMAP_ADDRESS = "luo1764682172@163.com"              # 收件邮箱，明文固定
+IMAP_PASSWORD = os.environ.get("ydyp", "")
+IMAP_ID_ARGS = ("name", "imaplib", "version", "1.0.0")  # 163 需要 ID 命令
+IMAP_RECENT_COUNT = 5
+
+CODE_PATTERN = r"\b(\d{6})\b"
+CODE_KEYWORDS = ("轻语", "验证码")
+WAIT_SECONDS = 60
+POLL_INTERVAL = 3
+
+# ==========================================
+# 3. 通知（微信推送，沿用原仓库 xtuis 风格）
+# ==========================================
+SC_KEY = os.environ.get("SC_KEY", "")
+PUSH_URL = f"https://wx.xtuis.cn/{SC_KEY}.send" if SC_KEY else ""
+
+# ==========================================
+# 4. 浏览器 / 路径
+# ==========================================
+HEADLESS = os.environ.get("HEADLESS", "1") != "0"
+BROWSER_PATH = os.environ.get("BROWSER_PATH", "")
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/124.0.0.0 Safari/537.36")
+BROWSER_CANDIDATES = [
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/opt/google/chrome/chrome",
+    "/opt/google/chrome/google-chrome",
+]
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = os.path.join(BASE_DIR, "output")
+SCREENSHOT_DIR = os.path.join(OUTPUT_DIR, "screenshots")
+LOG_DIR = os.path.join(BASE_DIR, "logs")
+RESULT_FILE = os.path.join(OUTPUT_DIR, "results.txt")
+COUNTER_FILE = os.path.join(BASE_DIR, "counter.txt")
+
+
+# ==========================================
+# 5. 日志 + 通知
+# ==========================================
+def logging_init(name, log_dir=LOG_DIR):
+    """同时输出到控制台和文件。"""
+    os.makedirs(log_dir, exist_ok=True)
+    logger = logging.getLogger(name)
+    logger.setLevel(logging.INFO)
+    if logger.handlers:
+        return logger
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    console = logging.StreamHandler()
+    console.setFormatter(formatter)
+    file_handler = logging.FileHandler(
+        os.path.join(log_dir, f"{name}.log"), encoding='utf-8')
+    file_handler.setFormatter(formatter)
+    logger.addHandler(console)
+    logger.addHandler(file_handler)
+    return logger
+
+
+def send_notification(title, content):
+    """未配置 SC_KEY 时只打印，不报错。"""
+    if not PUSH_URL:
+        print(f"[通知未配置] {title}\n{content}")
+        return None
+    try:
+        return requests.get(
+            PUSH_URL, params={"text": title, "desp": content}, timeout=10).text
+    except Exception as e:
+        print(f"发送通知失败: {e}")
+        return None
+
+
+# ==========================================
+# 6. 邮箱池 + 计数器（数据从 GitHub 在线读取）
+# ==========================================
+def load_emails(logger):
+    """从原仓库 raw 地址读取 email.txt，失败则回退到本地缓存。"""
+    try:
+        response = requests.get(EMAIL_SOURCE_URL, timeout=20)
+        response.raise_for_status()
+        emails = ast.literal_eval(response.text)
+        logger.info(f"从原仓库读取邮箱池成功，共 {len(emails)} 个")
+    except Exception as e:
+        logger.warning(f"在线读取邮箱池失败：{e}，尝试本地 email.txt")
+        with open(os.path.join(BASE_DIR, "email.txt"), encoding="utf-8") as f:
+            emails = ast.literal_eval(f.read())
+    # 跳过已经注册过的邮箱
+    emails = [e for e in emails if e not in SKIP_EMAILS]
+    return emails
+
+
+def read_counter():
+    """序号从仓库的 counter.txt 读；你可以手动改这个文件来指定从哪个邮箱开始。"""
+    if not os.path.exists(COUNTER_FILE):
+        return 0
+    try:
+        with open(COUNTER_FILE, "r", encoding="utf-8") as f:
+            return int(f.read().strip())
+    except ValueError:
+        return 0
+
+
+def write_counter(number):
+    with open(COUNTER_FILE, "w", encoding="utf-8") as f:
+        f.write(str(number))
+
+
+def next_email(logger):
+    emails = load_emails(logger)
+    number = read_counter()
+    if number >= len(emails):
+        raise ValueError("邮箱池已用完，请补充原仓库 email.txt 或重置计数器缓存")
+    sign_email = emails[number] + EMAIL_DOMAIN
+    logger.info(f"准备注册邮箱: {sign_email}（序号 {number}）")
+    return sign_email, number
+
+
+# ==========================================
+# 7. IMAP 收信工具
+# ==========================================
+def _decode_header(value):
+    if not value:
+        return ""
+    return "".join(
+        part.decode(charset or "utf-8") if isinstance(part, bytes) else part
+        for part, charset in decode_header(value)
+    )
+
+
+def _get_body(msg):
+    if msg.is_multipart():
+        for part in msg.walk():
+            if part.get_content_type() in ("text/plain", "text/html") \
+                    and "attachment" not in str(part.get("Content-Disposition")):
+                charset = part.get_content_charset() or "utf-8"
+                return part.get_payload(decode=True).decode(charset, errors="replace")
+        return ""
+    charset = msg.get_content_charset() or "utf-8"
+    return msg.get_payload(decode=True).decode(charset, errors="replace")
+
+
+def connect_mailbox(logger):
+    server = imaplib.IMAP4_SSL(host=IMAP_HOST, port=IMAP_PORT)
+    imaplib.Commands['ID'] = ('NONAUTH', 'AUTH', 'SELECTED')
+    args = IMAP_ID_ARGS
+    typ, dat = server._simple_command('ID', '("' + '" "'.join(args) + '")')
+    server._untagged_response(typ, dat, 'ID')
+    server.login(IMAP_ADDRESS, IMAP_PASSWORD)
+    server.select("INBOX")
+    logger.info("连接 IMAP 邮箱成功")
+    return server
+
+
+def get_known_mail_ids(logger):
+    """记录点击发送验证码之前已有的邮件 ID，避免误用旧验证码。"""
+    server = connect_mailbox(logger)
+    try:
+        typ, data = server.search(None, 'ALL')
+        ids = set(data[0].split())
+        logger.info(f"已记录 {len(ids)} 封旧邮件，只取新邮件验证码")
+        return ids
+    finally:
+        try:
+            server.close()
+            server.logout()
+        except Exception:
+            pass
+
+
+def wait_for_code(logger, known_ids):
+    server = connect_mailbox(logger)
+    deadline = time.time() + WAIT_SECONDS
+    try:
+        while time.time() < deadline:
+            typ, data = server.search(None, 'ALL')
+            all_ids = data[0].split()
+            candidate_ids = [i for i in all_ids if i not in known_ids]
+            for num in candidate_ids:
+                typ, fetch_data = server.fetch(num, '(RFC822)')
+                msg = email_lib.message_from_bytes(fetch_data[0][1])
+                content = f"{_decode_header(msg['subject'])}\n{_get_body(msg)}"
+                if not all(k in content for k in CODE_KEYWORDS):
+                    continue
+                match = re.search(CODE_PATTERN, content)
+                if match:
+                    logger.info(f"提取到验证码: {match.group(1)}")
+                    return match.group(1)
+            logger.info(f"等待邮箱中，剩余 {int(deadline - time.time())} S")
+            time.sleep(POLL_INTERVAL)
+        return None
+    finally:
+        try:
+            server.close()
+            server.logout()
+        except Exception:
+            pass
+
+
+# ==========================================
+# 8. 浏览器
+# ==========================================
+def launch_browser():
+    co = ChromiumOptions().auto_port()
+    co.headless(HEADLESS)
+    co.set_argument('--no-sandbox')
+    if HEADLESS:
+        co.set_argument('--headless=new')
+    co.set_argument('--disable-gpu')
+    co.set_argument('--blink-settings=imagesEnabled=false')
+    co.set_user_agent(USER_AGENT)
+    browser_path = BROWSER_PATH if BROWSER_PATH and os.path.exists(BROWSER_PATH) else ""
+    if not browser_path:
+        for path in BROWSER_CANDIDATES:
+            if os.path.exists(path):
+                browser_path = path
+                break
+    if browser_path:
+        co.set_paths(browser_path=browser_path)
+    co.remove_extensions()
+    browser = ChromiumPage(co)
+    return browser, browser.latest_tab
+
+
+# ==========================================
+# 9. 注册主流程
+# ==========================================
+class LajiaoyunSignup:
+    def __init__(self):
+        self.logger = logging_init(SITE_NAME)
+        self.browser = None
+        self.tab = None
+        self.sign_email = None
+        self.number = None
+        self.code = None
+        self.result = None
+        self.known_mail_ids = None
+
+    # ---------- 工具：多重选择器查找 ----------
+    def _find(self, locators, timeout=5, required=True):
+        for locator in locators:
+            try:
+                ele = self.tab.ele(locator, timeout=timeout)
+                if ele:
+                    return ele
+            except Exception as e:
+                self.logger.debug(f"定位失败 {locator}: {e}")
+        if required:
+            raise ValueError(f"未找到元素，尝试过: {locators}")
+        return None
+
+    def _find_button_by_text(self, text, timeout=5):
+        """兼容“发送验证码60 s”这类带倒计时的按钮文案。"""
+        try:
+            eles = self.tab.eles(f'text={text}', timeout=timeout)
+        except Exception:
+            eles = []
+        for ele in eles:
+            tag = str(getattr(ele, 'tag', '')).lower()
+            if tag in ('button', 'a', 'span', 'div') and ele.text.strip().startswith(text):
+                return ele
+        return self._find([f'text={text}'], timeout=timeout, required=False)
+
+    def _select_email_domain(self, domain):
+        """站点把邮箱拆成「输入框 + 域名下拉」，这里选中对应域名。"""
+        sel = self.tab.ele('css=.ant-select-selection', timeout=5)
+        if not sel:
+            self.logger.warning("未找到域名下拉框，跳过选择")
+            return
+        sel.click()
+        time.sleep(0.5)
+        for item in self.tab.eles('css=.ant-select-dropdown-menu-item', timeout=5):
+            if item.text.strip() == domain:
+                item.click()
+                self.logger.info(f"已选择邮箱域名: {domain}")
+                return
+        raise ValueError(f"域名选项中没有 {domain}")
+
+    @staticmethod
+    def _extract_link(text):
+        patterns = [
+            r'https?://[^\s"\'<>]+\.ya?ml[^\s"\'<>]*',
+            r'https?://[^\s"\'<>]+/api/v1/user/[^\s"\'<>]+',
+            r'https?://[^\s"\'<>]+/(?:clash|sub|subscribe|subscription)[^\s"\'<>]*',
+            r'(?:clash|trojan|vless|vmess)://[^\s"\'<>]+',
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, text or '', re.I)
+            if match:
+                return match.group(0)
+        return None
+
+    def screenshot(self, name):
+        os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+        path = os.path.join(SCREENSHOT_DIR, f"{SITE_NAME}_{name}.png")
+        self.tab.get_screenshot(path=path, full_page=True)
+        self.logger.info(f"截图已保存: {path}")
+
+    # ---------- 站点步骤 ----------
+    def open_page(self):
+        self.tab.get(REGISTER_URL)
+        self.logger.info(f"打开 {SITE_NAME} 注册页")
+        time.sleep(2)
+        self.screenshot("打开网页")
+
+    def fill_form(self):
+        email_ele = self._find([
+            'css=input[placeholder="邮箱"]',
+            'css=input[type=email]',
+            'css=input[placeholder*="@"]',
+            'css=input[name*=email i]',
+        ])
+        local_part, _, suffix = self.sign_email.rpartition('@')
+        email_ele.input(local_part)
+        self._select_email_domain('@' + suffix)
+        self.logger.info(f"输入邮箱成功: {self.sign_email}")
+        self.screenshot("输入邮箱")
+
+        pwd_eles = self.tab.eles('css=input[type=password]', timeout=3)
+        if pwd_eles:
+            pwd_eles[0].input(PASSWORD)
+            if len(pwd_eles) > 1:
+                pwd_eles[1].input(PASSWORD)
+            self.logger.info("输入密码完成")
+
+        checkbox = self._find([
+            'css=input[type=checkbox]',
+            'text=我已阅读并同意',
+        ], required=False)
+        if checkbox:
+            try:
+                checkbox.click(by_js=True)
+            except Exception:
+                checkbox.click()
+            self.logger.info("点击我同意")
+        self.screenshot("点击我同意")
+
+    def send_code(self):
+        btn = (self._find_button_by_text('发送验证码')
+               or self._find_button_by_text('获取验证码'))
+        if not btn:
+            raise ValueError("未找到发送验证码按钮")
+        btn.click()
+        self.logger.info("发送验证码按钮已点击")
+        time.sleep(3)
+        self.screenshot("发完邮件")
+
+    def submit(self):
+        code_ele = self._find([
+            'css=input[placeholder*="验证码"]',
+            'css=input[placeholder*="code" i]',
+            'css=input[type=text][maxlength="6"]',
+        ], required=False)
+        if code_ele:
+            code_ele.input(self.code or '')
+            self.logger.info("输入验证码完成")
+        else:
+            self.logger.warning("未找到验证码输入框，继续尝试提交")
+
+        btn = self._find_button_by_text('注册')
+        btn.click()
+        self.logger.info("注册按钮已点击")
+        time.sleep(3)
+        dashboard_url = self.tab.url
+        self.screenshot("点击注册后")
+        if '#/login' not in dashboard_url and '#/dashboard' not in dashboard_url:
+            raise ValueError(f"注册后未跳转登录页，当前 URL: {dashboard_url}")
+
+    def login(self):
+        if '#/login' not in self.tab.url:
+            self.tab.get(LOGIN_URL)
+        time.sleep(1)
+        self.tab.ele('css=input[placeholder="邮箱"]', timeout=5).input(self.sign_email)
+        self.tab.ele('css=input[placeholder="密码"]', timeout=5).input(PASSWORD)
+        btn = self._find_button_by_text('登录')
+        if not btn:
+            raise ValueError("未找到登录按钮")
+
+        self.tab.listen.start(targets='getSubscribe')
+        btn.click()
+        self.logger.info("登录按钮已点击")
+        time.sleep(4)
+        self.screenshot("登录后")
+        if '#/dashboard' not in self.tab.url:
+            raise ValueError(f"登录后未进入面板，当前 URL: {self.tab.url}")
+
+    def extract_result(self):
+        self.login()
+        link = None
+        for _ in range(10):
+            try:
+                res = self.tab.listen.wait(timeout=2).response
+                body = res.body
+                if isinstance(body, dict):
+                    subscribe_url = (body.get('data') or {}).get('subscribe_url')
+                    if subscribe_url:
+                        link = subscribe_url
+                        break
+            except Exception:
+                break
+        if not link:
+            link = self._extract_link(self.tab.html)
+        if not link:
+            self.logger.warning("未提取到订阅链接，请查看截图与日志")
+            return None
+        self.logger.info(f"成功获取订阅链接: {link}")
+
+        try:
+            res = requests.get(link, headers={"User-Agent": "clash"}, timeout=20)
+            res.raise_for_status()
+            os.makedirs(OUTPUT_DIR, exist_ok=True)
+            yaml_path = os.path.join(OUTPUT_DIR, f"{SITE_NAME}.yaml")
+            with open(yaml_path, "w", encoding="utf-8") as f:
+                f.write(res.text.replace('enable: true', 'enable: false'))
+            self.logger.info(f"Clash 配置已保存: {yaml_path}")
+        except Exception as e:
+            self.logger.warning(f"下载 Clash 配置失败: {e}")
+        return link
+
+    def save_result(self):
+        if not self.result:
+            return
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        with open(RESULT_FILE, "a", encoding="utf-8") as f:
+            f.write(f"{SITE_NAME}\t{self.sign_email}\t{self.result}\n")
+        self.logger.info(f"结果已写入: {RESULT_FILE}")
+
+    def run(self):
+        try:
+            # 1. 从 GitHub 在线取邮箱池 + 计数器
+            self.sign_email, self.number = next_email(self.logger)
+
+            # 2. 初始化浏览器
+            self.browser, self.tab = launch_browser()
+            self.logger.info("浏览器已启动")
+
+            # 3~8. 站点步骤
+            self.open_page()
+            self.fill_form()
+            self.known_mail_ids = get_known_mail_ids(self.logger)
+            self.send_code()
+            self.screenshot("发完验证码")
+
+            self.code = wait_for_code(self.logger, self.known_mail_ids)
+            if not self.code:
+                raise TimeoutError(f"{WAIT_SECONDS} 秒内未获取到验证码")
+            self.logger.info("已获取验证码")
+
+            self.submit()
+            self.screenshot("提交后")
+
+            self.result = self.extract_result()
+            if not self.result:
+                raise ValueError("未能提取注册结果")
+
+            # 9. 保存结果 + 推进计数器 + 通知
+            self.save_result()
+            write_counter(self.number + 1)
+            send_notification(
+                title=f"🎉 {SITE_NAME} 注册成功",
+                content=f"邮箱: {self.sign_email}\n结果: {self.result}",
+            )
+        except Exception as error:
+            error_stack = "".join(traceback.format_exc())
+            self.logger.error(f"脚本执行报错:\n{error_stack}")
+            send_notification(
+                title=f"❌ {SITE_NAME} 脚本报错",
+                content=(f"当前邮箱: {self.sign_email}\n"
+                         f"错误信息: {error}\n\n详细堆栈:\n{error_stack}"),
+            )
+            raise
+        finally:
+            if self.browser:
+                self.browser.quit()
+                self.logger.info("浏览器已关闭，主流程结束")
+
+
+if __name__ == '__main__':
+    LajiaoyunSignup().run()
