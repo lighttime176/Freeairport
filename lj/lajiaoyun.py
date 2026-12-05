@@ -85,14 +85,23 @@ BROWSER_CANDIDATES = [
     "/opt/google/chrome/google-chrome",
 ]
 # GitHub Actions 在仓库根目录运行脚本，用当前工作目录作为根目录，
-# 这样 counter.txt / output / logs 都落在仓库根目录，git add -A 才能提交。
+# 这样 output / logs 都落在仓库根目录，git add -A 才能提交。
 # 本地测试时请先 cd 到本文件所在目录再运行。
 BASE_DIR = os.getcwd()
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 SCREENSHOT_DIR = os.path.join(OUTPUT_DIR, "screenshots")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 RESULT_FILE = os.path.join(OUTPUT_DIR, "results.txt")
-COUNTER_FILE = os.path.join(BASE_DIR, "counter.txt")
+
+# 计数器文件：仿照原仓库 coco.py 的写法，放在脚本同目录（例如 lj/counter.txt）。
+# 如果仓库根目录已经有一个 counter.txt，就继续用根目录那个，兼容之前的布局。
+# 你可以随时手动改这个文件里的数字来指定从哪个邮箱开始。
+COUNTER_FILE_NEAR_SCRIPT = os.path.join(SCRIPT_DIR, "counter.txt")
+COUNTER_FILE_AT_ROOT = os.path.join(BASE_DIR, "counter.txt")
+COUNTER_FILE = (COUNTER_FILE_NEAR_SCRIPT
+                if os.path.exists(COUNTER_FILE_NEAR_SCRIPT)
+                else COUNTER_FILE_AT_ROOT)
 
 
 # ==========================================
@@ -149,22 +158,24 @@ def load_emails(logger):
 
 
 def read_counter():
-    """序号从仓库的 counter.txt 读；你可以手动改这个文件来指定从哪个邮箱开始。
-    文件不存在时自动创建（内容为 0），这样不用预先上传 counter.txt。"""
+    """读取本地 counter.txt（仿照原仓库 coco.py 读 coconum.txt 的方式）。
+    文件不存在时自动创建并写入 0；内容不是数字时也按 0 处理。"""
     if not os.path.exists(COUNTER_FILE):
-        with open(COUNTER_FILE, "w", encoding="utf-8") as f:
-            f.write("0")
-        return 0
-    try:
-        with open(COUNTER_FILE, "r", encoding="utf-8") as f:
-            return int(f.read().strip())
-    except ValueError:
-        return 0
+        with open(COUNTER_FILE, "w", encoding="utf-8") as file:
+            file.write("0")
+    with open(COUNTER_FILE, "r", encoding="utf-8") as file:
+        try:
+            return int(file.read().strip())
+        except ValueError:
+            return 0
 
 
-def write_counter(number):
-    with open(COUNTER_FILE, "w", encoding="utf-8") as f:
-        f.write(str(number))
+def write_counter(number, logger=None):
+    """把新数字写回本地 counter.txt，由 workflow 的 git add -A 提交推回。"""
+    with open(COUNTER_FILE, "w", encoding="utf-8") as file:
+        file.write(str(number))
+    if logger:
+        logger.info(f"counter.txt 递增，新数字已写入: {number}")
 
 
 def next_email(logger):
@@ -419,13 +430,23 @@ class LajiaoyunSignup:
             self.logger.warning("未找到验证码输入框，继续尝试提交")
 
         btn = self._find_button_by_text('注册')
+
+        # 仿照原仓库 coco.py：点击注册前先把计数器 +1 写回本地文件。
+        # 这样即使后面的登录 / 提取订阅失败，下次运行也会换下一个邮箱，
+        # 不会卡在同一个邮箱上反复注册。
+        write_counter(self.number + 1, self.logger)
+
         btn.click()
         self.logger.info("注册按钮已点击")
         time.sleep(3)
         dashboard_url = self.tab.url
         self.screenshot("点击注册后")
-        if '#/login' not in dashboard_url and '#/dashboard' not in dashboard_url:
-            raise ValueError(f"注册后未跳转登录页，当前 URL: {dashboard_url}")
+        if '#/login' in dashboard_url or '#/dashboard' in dashboard_url:
+            self.logger.info(f"注册后已跳转: {dashboard_url}")
+        else:
+            # 原仓库 coco.py 不强制校验注册后的跳转，这里也只记警告。
+            # 后面的 login() 会主动打开登录页，照样能取到订阅链接。
+            self.logger.warning(f"注册后仍停留在 {dashboard_url}，继续尝试登录取订阅")
 
     def login(self):
         if '#/login' not in self.tab.url:
@@ -514,9 +535,8 @@ class LajiaoyunSignup:
             if not self.result:
                 raise ValueError("未能提取注册结果")
 
-            # 9. 保存结果 + 推进计数器 + 通知
+            # 9. 保存结果 + 通知（计数器已在 submit() 点注册前推进）
             self.save_result()
-            write_counter(self.number + 1)
             send_notification(
                 title=f"🎉 {SITE_NAME} 注册成功",
                 content=f"邮箱: {self.sign_email}\n结果: {self.result}",
