@@ -22,9 +22,7 @@ import email as email_lib
 import imaplib
 import logging
 import os
-import random
 import re
-import tempfile
 import time
 import traceback
 from email.header import decode_header
@@ -305,6 +303,10 @@ def launch_browser(logger=None):
     每次都用全新的随机 user-data-dir（干净 cookie / localStorage），
     并抹掉常见的自动化特征，降低被站点风控识别的概率。
     """
+    # auto_port() 会自动分配一个全新的临时 user-data-dir（PortFinder），
+    # 每次运行都是干净 profile。千万不要再手动 set_user_data_path()——
+    # 那会把 is_auto_port 置为 False，导致 address 为空并报
+    # "not enough values to unpack (expected 2, got 1)"。
     co = ChromiumOptions().auto_port()
     co.headless(HEADLESS)
     co.set_argument('--no-sandbox')
@@ -314,15 +316,7 @@ def launch_browser(logger=None):
     co.set_argument('--blink-settings=imagesEnabled=false')
     co.set_user_agent(USER_AGENT)
 
-    # 1) 每次运行一个全新的 profile，避免沿用上次残留的 cookie / 指纹
-    profile_dir = os.path.join(
-        tempfile.gettempdir(),
-        f"lj_{SITE_NAME}_{os.getpid()}_{random.randint(1000, 9999)}")
-    co.set_user_data_path(profile_dir)
-    if logger:
-        logger.info(f"浏览器使用全新用户目录: {profile_dir}")
-
-    # 2) 抹掉自动化特征
+    # 抹掉自动化特征
     co.set_argument('--disable-blink-features=AutomationControlled')
 
     browser_path = BROWSER_PATH if BROWSER_PATH and os.path.exists(BROWSER_PATH) else ""
