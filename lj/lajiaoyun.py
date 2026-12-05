@@ -84,7 +84,10 @@ BROWSER_CANDIDATES = [
     "/opt/google/chrome/chrome",
     "/opt/google/chrome/google-chrome",
 ]
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# GitHub Actions 在仓库根目录运行脚本，用当前工作目录作为根目录，
+# 这样 counter.txt / output / logs 都落在仓库根目录，git add -A 才能提交。
+# 本地测试时请先 cd 到本文件所在目录再运行。
+BASE_DIR = os.getcwd()
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 SCREENSHOT_DIR = os.path.join(OUTPUT_DIR, "screenshots")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
@@ -146,8 +149,11 @@ def load_emails(logger):
 
 
 def read_counter():
-    """序号从仓库的 counter.txt 读；你可以手动改这个文件来指定从哪个邮箱开始。"""
+    """序号从仓库的 counter.txt 读；你可以手动改这个文件来指定从哪个邮箱开始。
+    文件不存在时自动创建（内容为 0），这样不用预先上传 counter.txt。"""
     if not os.path.exists(COUNTER_FILE):
+        with open(COUNTER_FILE, "w", encoding="utf-8") as f:
+            f.write("0")
         return 0
     try:
         with open(COUNTER_FILE, "r", encoding="utf-8") as f:
