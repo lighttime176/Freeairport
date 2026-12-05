@@ -55,11 +55,12 @@ jobs:
           pip install DrissionPage requests
 
       # 运行注册脚本（counter.txt 从仓库读取，跑完自动 +1 写回）
-      - name: Run signup
-        run: python lajiaoyun.py "${{ github.event.inputs.name }}"
+      # 运行 lajiaoyun.py
+      - name: Run lajiaoyun.py
+        run: python lj/lajiaoyun.py "${{ github.event.inputs.name }}"
         env:
+          APP_ID: ${{ secrets.APP_ID }}
           ydyp: ${{ secrets.ydyp }}
-          SC_KEY: ${{ secrets.SC_KEY }}
           BROWSER_PATH: /usr/bin/google-chrome
 
       # 把推进后的 counter.txt 提交回仓库（用 GitHub 自带的 GITHUB_TOKEN，无需额外密钥）
