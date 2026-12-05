@@ -22,7 +22,9 @@ import email as email_lib
 import imaplib
 import logging
 import os
+import random
 import re
+import tempfile
 import time
 import traceback
 from email.header import decode_header
@@ -57,9 +59,12 @@ IMAP_ID_ARGS = ("name", "imaplib", "version", "1.0.0")  # 163 需要 ID 命令
 IMAP_RECENT_COUNT = 5
 
 CODE_PATTERN = r"\b(\d{6})\b"
+# 关键词只用于「优先挑选」，不再作为硬过滤：只要邮件里有 6 位数字就算验证码，
+# 避免站点换邮件模板后关键词不匹配导致一直读不到。
 CODE_KEYWORDS = ("轻语", "验证码")
 WAIT_SECONDS = 120
 POLL_INTERVAL = 3
+SEND_CODE_RETRY = 1  # 超时后重新点一次「发送验证码」再等一轮
 
 # ==========================================
 # 3. 通知（微信推送，沿用原仓库 xtuis 风格）
@@ -72,9 +77,17 @@ PUSH_URL = f"https://wx.xtuis.cn/{SC_KEY}.send" if SC_KEY else ""
 # ==========================================
 HEADLESS = os.environ.get("HEADLESS", "1") != "0"
 BROWSER_PATH = os.environ.get("BROWSER_PATH", "")
-USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-              "AppleWebKit/537.36 (KHTML, like Gecko) "
-              "Chrome/124.0.0.0 Safari/537.36")
+
+# 关键：UA 必须和运行环境一致。
+# GitHub Actions 是 Linux，如果还写 Windows UA，headless 指纹对不上，
+# 站点风控很容易识别并拒绝发送验证码。本地 Windows 调试则用 Windows UA。
+_USER_AGENT_LINUX = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+_USER_AGENT_WINDOWS = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/124.0.0.0 Safari/537.36")
+USER_AGENT = _USER_AGENT_LINUX if os.name == 'posix' else _USER_AGENT_WINDOWS
+
 BROWSER_CANDIDATES = [
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -240,24 +253,38 @@ def get_known_mail_ids(logger):
             pass
 
 
-def wait_for_code(logger, known_ids):
+def wait_for_code(logger, known_ids, timeout=None):
+    """
+    轮询收件箱直到拿到验证码。
+
+    注意：关键词只作为「优先挑选」的信号，不再作为硬过滤条件。
+    站点换邮件模板（比如去掉「轻语」二字）时，只要正文有 6 位数字就能取到。
+    """
     server = connect_mailbox(logger)
-    deadline = time.time() + WAIT_SECONDS
+    deadline = time.time() + (timeout or WAIT_SECONDS)
     try:
         while time.time() < deadline:
             typ, data = server.search(None, 'ALL')
             all_ids = data[0].split()
             candidate_ids = [i for i in all_ids if i not in known_ids]
+            matched_any = None
+            matched_keyword = None
             for num in candidate_ids:
                 typ, fetch_data = server.fetch(num, '(RFC822)')
                 msg = email_lib.message_from_bytes(fetch_data[0][1])
                 content = f"{_decode_header(msg['subject'])}\n{_get_body(msg)}"
-                if not all(k in content for k in CODE_KEYWORDS):
-                    continue
                 match = re.search(CODE_PATTERN, content)
-                if match:
-                    logger.info(f"提取到验证码: {match.group(1)}")
-                    return match.group(1)
+                if not match:
+                    continue
+                if matched_any is None:
+                    matched_any = match.group(1)
+                if any(k in content for k in CODE_KEYWORDS):
+                    matched_keyword = match.group(1)
+                    break
+            code = matched_keyword or matched_any
+            if code:
+                logger.info(f"提取到验证码: {code}")
+                return code
             logger.info(f"等待邮箱中，剩余 {int(deadline - time.time())} S")
             time.sleep(POLL_INTERVAL)
         return None
@@ -272,7 +299,12 @@ def wait_for_code(logger, known_ids):
 # ==========================================
 # 8. 浏览器
 # ==========================================
-def launch_browser():
+def launch_browser(logger=None):
+    """启动浏览器。
+
+    每次都用全新的随机 user-data-dir（干净 cookie / localStorage），
+    并抹掉常见的自动化特征，降低被站点风控识别的概率。
+    """
     co = ChromiumOptions().auto_port()
     co.headless(HEADLESS)
     co.set_argument('--no-sandbox')
@@ -281,6 +313,18 @@ def launch_browser():
     co.set_argument('--disable-gpu')
     co.set_argument('--blink-settings=imagesEnabled=false')
     co.set_user_agent(USER_AGENT)
+
+    # 1) 每次运行一个全新的 profile，避免沿用上次残留的 cookie / 指纹
+    profile_dir = os.path.join(
+        tempfile.gettempdir(),
+        f"lj_{SITE_NAME}_{os.getpid()}_{random.randint(1000, 9999)}")
+    co.set_user_data_path(profile_dir)
+    if logger:
+        logger.info(f"浏览器使用全新用户目录: {profile_dir}")
+
+    # 2) 抹掉自动化特征
+    co.set_argument('--disable-blink-features=AutomationControlled')
+
     browser_path = BROWSER_PATH if BROWSER_PATH and os.path.exists(BROWSER_PATH) else ""
     if not browser_path:
         for path in BROWSER_CANDIDATES:
@@ -372,6 +416,14 @@ class LajiaoyunSignup:
     def open_page(self):
         self.tab.get(REGISTER_URL)
         self.logger.info(f"打开 {SITE_NAME} 注册页")
+        # 导航完成后再抹掉 webdriver 标记，否则会被页面跳转覆盖掉。
+        # 配合 launch_browser 里的 --disable-blink-features 一起用。
+        try:
+            self.tab.run_js(
+                "Object.defineProperty(navigator, 'webdriver', "
+                "{get: () => undefined});")
+        except Exception:
+            pass
         time.sleep(2)
         self.screenshot("打开网页")
 
@@ -507,13 +559,25 @@ class LajiaoyunSignup:
             f.write(f"{SITE_NAME}\t{self.sign_email}\t{self.result}\n")
         self.logger.info(f"结果已写入: {RESULT_FILE}")
 
+    def _mark_failure(self, error, error_stack):
+        """写失败标记，让 workflow 在上传完日志/截图后再把 job 标红。"""
+        try:
+            os.makedirs(OUTPUT_DIR, exist_ok=True)
+            with open(os.path.join(OUTPUT_DIR, "FAILED.txt"), "w",
+                      encoding="utf-8") as f:
+                f.write(f"当前邮箱: {self.sign_email}\n")
+                f.write(f"错误信息: {error}\n\n{error_stack}")
+            self.logger.info("失败标记已写入 output/FAILED.txt")
+        except Exception as e:
+            self.logger.warning(f"写失败标记失败: {e}")
+
     def run(self):
         try:
             # 1. 从 GitHub 在线取邮箱池 + 计数器
             self.sign_email, self.number = next_email(self.logger)
 
             # 2. 初始化浏览器
-            self.browser, self.tab = launch_browser()
+            self.browser, self.tab = launch_browser(self.logger)
             self.logger.info("浏览器已启动")
 
             # 3~8. 站点步骤
@@ -524,8 +588,15 @@ class LajiaoyunSignup:
             self.screenshot("发完验证码")
 
             self.code = wait_for_code(self.logger, self.known_mail_ids)
+            if not self.code and SEND_CODE_RETRY:
+                # 站点偶尔会漏发第一封；重发一次并刷新「旧邮件」基线后再等一轮。
+                self.logger.warning("首轮未收到验证码，重新点击发送验证码")
+                self.known_mail_ids = get_known_mail_ids(self.logger)
+                self.send_code()
+                self.code = wait_for_code(self.logger, self.known_mail_ids)
             if not self.code:
-                raise TimeoutError(f"{WAIT_SECONDS} 秒内未获取到验证码")
+                raise TimeoutError(
+                    f"{WAIT_SECONDS} 秒内未获取到验证码（已重试 {SEND_CODE_RETRY} 次）")
             self.logger.info("已获取验证码")
 
             self.submit()
@@ -549,7 +620,10 @@ class LajiaoyunSignup:
                 content=(f"当前邮箱: {self.sign_email}\n"
                          f"错误信息: {error}\n\n详细堆栈:\n{error_stack}"),
             )
-            raise
+            # 不再 raise：脚本正常退出（exit 0），保证 workflow 的
+            # Commit / Upload artifacts 步骤能执行，把日志和截图保存下来。
+            # 失败状态写进标记文件，由 workflow 最后一步据此让 job 变红。
+            self._mark_failure(error, error_stack)
         finally:
             if self.browser:
                 self.browser.quit()
