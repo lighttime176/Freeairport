@@ -1,4 +1,4 @@
-当前邮箱: a1gjyjju78@outlook.com
+当前邮箱: a1gfdsg55@outlook.com
 错误信息: 120 秒内未获取到验证码（已重试 1 次）
 
 Traceback (most recent call last):
