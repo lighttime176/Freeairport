@@ -948,3 +948,43 @@ ValueError: 登录后未进入面板，当前 URL: https://www.lajiaoyun.xyz/#/l
 2026-12-11 20:43:39,464 - INFO - Clash 配置已保存: /home/runner/work/Freeairport/Freeairport/output/lajiaoyun.yaml
 2026-12-11 20:43:39,464 - INFO - 结果已写入: /home/runner/work/Freeairport/Freeairport/output/results.txt
 2026-12-11 20:43:40,473 - INFO - 浏览器已关闭，主流程结束
+2026-12-12 11:05:21,109 - INFO - 从原仓库读取邮箱池成功，共 100 个
+2026-12-12 11:05:21,110 - INFO - 准备注册邮箱: a1rhft6666@outlook.com（序号 18）
+2026-12-12 11:05:31,414 - INFO - 浏览器已启动
+2026-12-12 11:05:32,609 - INFO - 打开 lajiaoyun 注册页
+2026-12-12 11:05:35,020 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_打开网页.png
+2026-12-12 11:05:38,253 - INFO - 已选择邮箱域名: @outlook.com
+2026-12-12 11:05:38,253 - INFO - 输入邮箱成功: a1rhft6666@outlook.com
+2026-12-12 11:05:38,820 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_输入邮箱.png
+2026-12-12 11:05:41,864 - INFO - 输入密码完成
+2026-12-12 11:05:42,745 - INFO - 点击我同意
+2026-12-12 11:05:43,161 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_点击我同意.png
+2026-12-12 11:05:44,947 - INFO - 连接 IMAP 邮箱成功
+2026-12-12 11:05:45,164 - INFO - 已记录 155 封旧邮件，只取新邮件验证码
+2026-12-12 11:05:46,781 - INFO - 发送验证码按钮已点击
+2026-12-12 11:05:49,781 - INFO - [诊断] 发码接口: https://www.lajiaoyun.xyz/api/v1/passport/comm/sendEmailVerify => {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-12 11:05:50,808 - INFO - [诊断] 页面无可见提示
+2026-12-12 11:05:50,813 - INFO - [诊断] 发送按钮当前文本: '发送验证码'
+2026-12-12 11:05:50,813 - WARNING - [诊断] 按钮无倒计时，发码请求可能未被受理
+2026-12-12 11:05:51,293 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_发完邮件.png
+2026-12-12 11:05:51,671 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_发完验证码.png
+2026-12-12 11:05:53,166 - INFO - 连接 IMAP 邮箱成功
+2026-12-12 11:05:53,372 - INFO - 等待邮箱中，剩余 119 S
+2026-12-12 11:05:56,588 - INFO - 等待邮箱中，剩余 116 S
+2026-12-12 11:05:59,796 - INFO - 等待邮箱中，剩余 113 S
+2026-12-12 11:06:03,008 - INFO - 等待邮箱中，剩余 110 S
+2026-12-12 11:06:06,519 - INFO - [诊断] 新邮件主题: 轻语机场－稳定4K/8K秒开，支持ChatGPT/Gemini/Netflix，专线BGP节点邮箱验证码
+2026-12-12 11:06:06,520 - INFO - 提取到验证码: 437554
+2026-12-12 11:06:06,933 - INFO - 已获取验证码
+2026-12-12 11:06:06,946 - INFO - 输入验证码完成
+2026-12-12 11:06:06,952 - INFO - counter.txt 递增，新数字已写入: 19
+2026-12-12 11:06:07,176 - INFO - 注册按钮已点击
+2026-12-12 11:06:10,590 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_点击注册后.png
+2026-12-12 11:06:10,590 - INFO - 注册后已跳转: https://www.lajiaoyun.xyz/#/login
+2026-12-12 11:06:10,985 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_提交后.png
+2026-12-12 11:06:12,240 - INFO - 登录按钮已点击
+2026-12-12 11:06:16,528 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_登录后.png
+2026-12-12 11:06:16,528 - INFO - 成功获取订阅链接: https://dasf.qingyunewrds.xyz/user/profile/data/d7b31845070324ccf4d5984c426e3034
+2026-12-12 11:06:17,977 - INFO - Clash 配置已保存: /home/runner/work/Freeairport/Freeairport/output/lajiaoyun.yaml
+2026-12-12 11:06:17,977 - INFO - 结果已写入: /home/runner/work/Freeairport/Freeairport/output/results.txt
+2026-12-12 11:06:18,987 - INFO - 浏览器已关闭，主流程结束
