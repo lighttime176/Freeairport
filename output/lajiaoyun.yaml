@@ -19,7 +19,7 @@ dns:
     fallback-filter: { geoip: true, geoip-code: CN, ipcidr: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4], domain: [+.google.com, +.facebook.com, +.youtube.com, +.githubusercontent.com, +.googlevideo.com, +.googleapis.cn] }
     fake-ip-filter: ['*.lan', '*.local', '*.localhost', '*.test', localhost.ptlogin2.qq.com, '+.stun.*.*', '+.stun.*.*.*', '+.stun.*.*.*.*', lens.l.google.com, '*.srv.nintendo.net', +.stun.playstation.net, 'xbox.*.*.microsoft.com', '*.*.xboxlive.com', +.msftncsi.com, +.msftconnecttest.com]
 proxies:
-    - { name: '轻语机场官网:www.qingyudaohang.top', type: ss, server: 127.0.0.1, port: 100, cipher: aes-128-gcm, password: edec023c-8236-4a09-8c47-dd5c190b188f, udp: true }
+    - { name: '轻语机场官网:www.qingyudaohang.top', type: ss, server: 127.0.0.1, port: 100, cipher: aes-128-gcm, password: d3e86a8d-ee10-4e78-9537-a451fcf76e88, udp: true }
 proxy-groups:
     - { name: 轻语机场－稳定4K/8K秒开，支持ChatGPT/Gemini/Netflix，专线BGP节点, type: select, proxies: [自动选择, 故障转移, DIRECT, '轻语机场官网:www.qingyudaohang.top'] }
     - { name: 自动选择, type: url-test, proxies: ['轻语机场官网:www.qingyudaohang.top'], url: 'http://www.gstatic.com/generate_204', interval: 300, tolerance: 50 }
