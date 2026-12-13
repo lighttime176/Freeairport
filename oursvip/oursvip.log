@@ -12,3 +12,17 @@
 2026-12-13 18:32:52,478 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/0517a265eb550efa2dd52516b7d8f559
 2026-12-13 18:32:52,478 - INFO - oursvipnum 递增，新数字: 1
 2026-12-13 18:32:54,589 - INFO - 浏览器已关闭，主流程结束
+2026-12-13 22:28:49,009 - INFO - 准备注册邮箱: b1gfhll9@outlook.com
+2026-12-13 22:28:56,438 - INFO - 邮箱文件夹快照: INBOX:324, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:0, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
+2026-12-13 22:28:56,644 - INFO - 已记录各文件夹邮件快照
+2026-12-13 22:29:12,803 - INFO - 已选择邮箱后缀 @outlook.com
+2026-12-13 22:29:13,231 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-13 22:29:14,974 - INFO - 发码接口响应: {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-13 22:29:15,016 - INFO - 密码输入完成
+2026-12-13 22:29:45,913 - INFO - [INBOX] 检测到 1 封新邮件
+2026-12-13 22:29:46,337 - INFO - 提取验证码成功: 452690
+2026-12-13 22:29:46,962 - INFO - 已点击注册按钮
+2026-12-13 22:29:47,776 - INFO - 注册响应: {'status': 'success', 'message': '操作成功', 'data': {'token': '20255fc430daac0544d23743a15fc232', 'auth_data': 'Bearer L0wDPrkHBfGWGR0zbzwapLxR7IW6kNeGiD8K8Mwx8d2e8182', 'is_admin': False}, 'error': None}
+2026-12-13 22:29:49,403 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/20255fc430daac0544d23743a15fc232
+2026-12-13 22:29:49,403 - INFO - oursvipnum 递增，新数字: 2
+2026-12-13 22:29:51,774 - INFO - 浏览器已关闭，主流程结束
