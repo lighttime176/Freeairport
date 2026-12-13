@@ -91,13 +91,41 @@ def imap_connect():
     return server
 
 
-def get_mail_ids(server):
-    typ, data = server.search(None, "ALL")
+def list_mailboxes(server):
+    """列出 163 邮箱的全部文件夹（含广告/垃圾邮件箱）。"""
+    typ, data = server.list()
+    boxes = []
+    for item in data or []:
+        s = item.decode("utf-8", errors="replace") if isinstance(item, bytes) else str(item)
+        m = re.search(r'"([^"]+)"\s*$', s)
+        if m:
+            boxes.append(m.group(1))
+    if "INBOX" not in boxes:
+        boxes.insert(0, "INBOX")
+    return boxes
+
+
+def get_mail_ids(server, box="INBOX"):
+    """用 UID 追踪邮件，UID 单调递增，比邮件序号可靠。"""
+    server.select(box, readonly=True)
+    typ, data = server.uid("search", None, "ALL")
     return data[0].split() if data and data[0] else []
 
 
-def extract_code_from_mail(server, num):
-    typ, fetch_data = server.fetch(num, "(RFC822)")
+def snapshot_mailboxes(server):
+    result = {}
+    for box in list_mailboxes(server):
+        try:
+            result[box] = set(get_mail_ids(server, box))
+        except Exception:
+            continue
+    logger.info("邮箱文件夹快照: " + ", ".join(f"{k}:{len(v)}" for k, v in result.items()))
+    return result
+
+
+def extract_code_from_mail(server, num, box="INBOX"):
+    server.select(box, readonly=True)
+    typ, fetch_data = server.uid("fetch", num, "(RFC822)")
     if not fetch_data or not fetch_data[0]:
         return None
     msg = email.message_from_bytes(fetch_data[0][1])
@@ -132,26 +160,29 @@ def extract_code_from_mail(server, num):
         m = re.search(pattern, text)
         if m:
             return m.group(1)
+    logger.info(f"邮件主题「{subject}」未匹配到验证码")
     return None
 
 
-def wait_verify_code(known_ids, timeout=240):
-    """轮询收件箱，只处理新邮件，返回验证码。"""
+def wait_verify_code(known_map, timeout=300):
+    """轮询所有文件夹，只处理新邮件（按 UID），返回验证码。"""
     server = imap_connect()
+    boxes = list_mailboxes(server)
     deadline = time.time() + timeout
-    rounds = 0
     try:
         while time.time() < deadline:
             try:
-                ids = get_mail_ids(server)
-                new_ids = [i for i in ids if i not in known_ids]
-                if new_ids and rounds % 2 == 0:
-                    logger.info(f"检测到 {len(new_ids)} 封新邮件，正在解析")
-                for num in reversed(new_ids):
-                    code = extract_code_from_mail(server, num)
-                    if code:
-                        logger.info(f"提取验证码成功: {code}")
-                        return code
+                for box in boxes:
+                    ids = get_mail_ids(server, box)
+                    new_ids = [i for i in ids if i not in known_map.get(box, set())]
+                    if new_ids:
+                        logger.info(f"[{box}] 检测到 {len(new_ids)} 封新邮件")
+                    for num in reversed(new_ids):
+                        code = extract_code_from_mail(server, num, box)
+                        known_map.setdefault(box, set()).add(num)
+                        if code:
+                            logger.info(f"提取验证码成功: {code}")
+                            return code
             except Exception as e:
                 logger.warning(f"读取邮箱异常，重连: {e}")
                 try:
@@ -159,7 +190,7 @@ def wait_verify_code(known_ids, timeout=240):
                 except Exception:
                     pass
                 server = imap_connect()
-            rounds += 1
+                boxes = list_mailboxes(server)
             time.sleep(5)
     finally:
         try:
@@ -246,9 +277,9 @@ def main():
 
     # 先记录已有邮件，之后只认新邮件
     server = imap_connect()
-    known_ids = set(get_mail_ids(server))
+    known_map = snapshot_mailboxes(server)
     server.logout()
-    logger.info(f"收件箱已有 {len(known_ids)} 封邮件")
+    logger.info(f"已记录各文件夹邮件快照")
 
     co = ChromiumOptions().auto_port()
     co.headless(True)
@@ -300,7 +331,7 @@ def main():
         logger.info("密码输入完成")
 
         # 等待验证码
-        code = wait_verify_code(known_ids, timeout=240)
+        code = wait_verify_code(known_map, timeout=300)
         inp("邮箱验证码", code)
         tab.get_screenshot(path=os.path.join(HERE, "02_filled.png"), full_page=True)
 
