@@ -1,16 +1,8 @@
+# -*- coding: utf-8 -*-
 """
 我享云 (service.oursvip.com) 自动注册脚本
-参考 Freeairport/coco/coco.py 的注册流程改造：
-  浏览器自动化填表 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-
-站点分析：
-  表单是 Naive UI 组件，没有 id，统一用 placeholder 定位：
-    邮箱 / 邮箱验证码 / 密码 / 再次输入密码 / 邀请码,（选填）
-  按钮：发送、注册
-  接口（仅用于抓取订阅，注册本身仍走浏览器表单，和 coco 保持一致）：
-    POST /api/v1/passport/comm/sendEmailVerify
-    POST /api/v1/passport/auth/register
-    GET  /api/v1/user/getSubscribe
+流程：
+  浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
 """
 
 import ast
@@ -78,7 +70,7 @@ logger = logging_init()
 
 
 # ============================================================
-# 2. 163 邮箱 IMAP 收验证码（沿用 coco 的逻辑）
+# 2. 163 邮箱 IMAP 收验证码
 # ============================================================
 def imap_connect():
     imaplib.Commands["ID"] = ("NONAUTH", "AUTH", "SELECTED")
@@ -106,8 +98,10 @@ def list_mailboxes(server):
 
 
 def get_mail_ids(server, box="INBOX"):
-    """用 UID 追踪邮件，UID 单调递增，比邮件序号可靠。"""
-    server.select(box, readonly=True)
+    """用 UID 追踪邮件，给文件夹名加双引号以兼容 163 中文文件夹编码。"""
+    typ, _ = server.select(f'"{box}"', readonly=True)
+    if typ != "OK":
+        return []
     typ, data = server.uid("search", None, "ALL")
     return data[0].split() if data and data[0] else []
 
@@ -123,12 +117,23 @@ def snapshot_mailboxes(server):
     return result
 
 
-def extract_code_from_mail(server, num, box="INBOX"):
-    server.select(box, readonly=True)
+def extract_code_from_mail(server, num, box="INBOX", expect_addr=None):
+    typ, _ = server.select(f'"{box}"', readonly=True)
+    if typ != "OK":
+        return None
     typ, fetch_data = server.uid("fetch", num, "(RFC822)")
     if not fetch_data or not fetch_data[0]:
         return None
     msg = email.message_from_bytes(fetch_data[0][1])
+
+    # 校验邮件头中是否包含当前目标注册邮箱，避免误抓其他邮件的数字
+    if expect_addr:
+        header_blob = " ".join(
+            str(msg.get(h, "")) for h in ("To", "Delivered-To", "X-Forwarded-To", "Cc", "Received")
+        )
+        if expect_addr.lower() not in header_blob.lower():
+            logger.info(f"[{box}] UID={num} 收件地址不匹配，跳过")
+            return None
 
     subject_parts = decode_header(msg.get("subject") or "")
     subject = "".join(
@@ -139,10 +144,13 @@ def extract_code_from_mail(server, num, box="INBOX"):
     body = ""
     if msg.is_multipart():
         for part in msg.walk():
-            if part.get_content_type() in ("text/plain", "text/html") and "attachment" not in str(part.get("Content-Disposition")):
+            if part.get_content_type() in ("text/plain", "text/html") and "attachment" not in str(
+                part.get("Content-Disposition")
+            ):
                 charset = part.get_content_charset() or "utf-8"
                 body = part.get_payload(decode=True).decode(charset, errors="replace")
-                break
+                if body.strip():
+                    break
     else:
         charset = msg.get_content_charset() or "utf-8"
         body = msg.get_payload(decode=True).decode(charset, errors="replace")
@@ -164,8 +172,8 @@ def extract_code_from_mail(server, num, box="INBOX"):
     return None
 
 
-def wait_verify_code(known_map, timeout=300):
-    """轮询所有文件夹，只处理新邮件（按 UID），返回验证码。"""
+def wait_verify_code(known_map, expect_addr, timeout=300):
+    """轮询所有文件夹，只处理发给 expect_addr 的新邮件（按 UID），返回验证码。"""
     server = imap_connect()
     boxes = list_mailboxes(server)
     deadline = time.time() + timeout
@@ -178,7 +186,7 @@ def wait_verify_code(known_map, timeout=300):
                     if new_ids:
                         logger.info(f"[{box}] 检测到 {len(new_ids)} 封新邮件")
                     for num in reversed(new_ids):
-                        code = extract_code_from_mail(server, num, box)
+                        code = extract_code_from_mail(server, num, box, expect_addr=expect_addr)
                         known_map.setdefault(box, set()).add(num)
                         if code:
                             logger.info(f"提取验证码成功: {code}")
@@ -279,7 +287,7 @@ def main():
     server = imap_connect()
     known_map = snapshot_mailboxes(server)
     server.logout()
-    logger.info(f"已记录各文件夹邮件快照")
+    logger.info("已记录各文件夹邮件快照")
 
     co = ChromiumOptions().auto_port()
     co.headless(True)
@@ -295,7 +303,8 @@ def main():
 
     try:
         tab.get(REGISTER_URL, timeout=30)
-        time.sleep(2)
+        tab.wait.doc_loaded()
+        time.sleep(1.5)
         tab.get_screenshot(path=os.path.join(HERE, "01_open.png"), full_page=True)
 
         def inp(placeholder, value):
@@ -304,8 +313,7 @@ def main():
                 raise ValueError(f"找不到输入框: {placeholder}")
             ele.input(value)
 
-        # 选择邮箱后缀：站点默认 @gmail.com，前端会把后缀拼到输入框内容后面，
-        # 所以输入框只能填前缀（和 coco 的 outlook 邮箱体系保持一致）。
+        # 选择邮箱后缀 @outlook.com
         tab.ele("css=.n-base-selection-input", timeout=10).click()
         time.sleep(0.5)
         suffix_ok = False
@@ -318,58 +326,74 @@ def main():
             raise ValueError("邮箱后缀下拉中未找到 @outlook.com")
         logger.info("已选择邮箱后缀 @outlook.com")
 
-        # 填写邮箱并发送验证码
-        # 注意：不能用 text=注册 定位按钮，会先匹配到页面 title（"注册 | 我享云"）
+        # 填写邮箱并精准定位“发送”按钮，同步监听发码接口响应
         inp("邮箱", sign_prefix)
-        tab.ele("css=button.n-button--primary-type", timeout=10).click()
-        logger.info("已点击发送验证码")
-        time.sleep(1)
+        send_btn = tab.ele('xpath://button[contains(., "发送")]', timeout=10)
+        if not send_btn:
+            raise ValueError("未找到发送验证码按钮")
 
-        # 密码（和 coco 一致）
+        tab.listen.start(targets="sendEmailVerify")
+        send_btn.click()
+        logger.info("已点击发送验证码按钮，等待接口响应...")
+
+        send_pkt = tab.listen.wait(timeout=12)
+        tab.listen.stop()
+        if not send_pkt:
+            tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
+            raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
+
+        send_body = send_pkt.response.body
+        logger.info(f"发码接口响应: {str(send_body)[:300]}")
+        if isinstance(send_body, dict) and send_body.get("data") is not True and send_body.get("status") == "fail":
+            raise RuntimeError(f"发码接口返回失败: {send_body}")
+
+        # 填写密码
         inp("密码", PASSWORD)
         inp("再次输入密码", PASSWORD)
         logger.info("密码输入完成")
 
-        # 等待验证码
-        code = wait_verify_code(known_map, timeout=300)
+        # 等待验证码（校验目标邮箱地址）
+        code = wait_verify_code(known_map, expect_addr=sign_email, timeout=300)
         inp("邮箱验证码", code)
         tab.get_screenshot(path=os.path.join(HERE, "02_filled.png"), full_page=True)
 
-        # 监听注册响应
-        tab.listen.start(targets="passport/auth/register")
+        # 监听注册与订阅响应
+        tab.listen.start(targets=["passport/auth/register", "user/getSubscribe"])
         reg_btn = tab.ele("css=button.h-9.w-full.rounded-md", timeout=10)
+        if not reg_btn:
+            reg_btn = tab.ele('xpath://button[@type="submit" or contains(., "注册")]', timeout=10)
         reg_btn.click()
         logger.info("已点击注册按钮")
-        time.sleep(2)
 
         auth_data = None
-        try:
-            res = tab.listen.wait(timeout=15).response
-            body = res.body
+        link = None
+        for pkt in tab.listen.steps(timeout=15):
+            url_str = pkt.url
+            body = pkt.response.body
             if isinstance(body, str):
                 try:
                     body = json.loads(body)
                 except Exception:
                     pass
-            logger.info(f"注册响应: {str(body)[:800]}")
-            if isinstance(body, dict):
-                auth_data = (body.get("data") or {}).get("auth_data")
-        except Exception as e:
-            logger.warning(f"未捕获注册响应: {e}")
+            if "passport/auth/register" in url_str:
+                logger.info(f"注册响应: {str(body)[:800]}")
+                if isinstance(body, dict):
+                    auth_data = (body.get("data") or {}).get("auth_data")
+            elif "user/getSubscribe" in url_str:
+                link = extract_subscribe(body)
+                if link:
+                    break
 
-        # 跳转仪表盘，让前端主动拉取订阅信息
-        try:
-            tab.get(DASHBOARD_URL, timeout=30)
-            time.sleep(5)
-        except Exception as e:
-            logger.warning(f"跳转仪表盘失败: {e}")
-
-        link = None
-        try:
-            res = tab.listen.wait(timeout=15).response
-            link = extract_subscribe(str(res.body))
-        except Exception:
-            pass
+        # 若注册后未自动触发 getSubscribe，手动跳转仪表盘捕获
+        if not link:
+            try:
+                tab.get(DASHBOARD_URL, timeout=30)
+                pkt = tab.listen.wait(timeout=12)
+                if pkt:
+                    link = extract_subscribe(pkt.response.body)
+            except Exception as e:
+                logger.warning(f"跳转仪表盘捕获订阅失败: {e}")
+        tab.listen.stop()
 
         if not link and auth_data:
             link = fetch_subscribe_via_api(auth_data)
