@@ -1,0 +1,14 @@
+2026-12-13 18:31:44,360 - INFO - 准备注册邮箱: a1fsdfkk5@outlook.com
+2026-12-13 18:31:51,486 - INFO - 邮箱文件夹快照: INBOX:320, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:0, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
+2026-12-13 18:31:51,746 - INFO - 已记录各文件夹邮件快照
+2026-12-13 18:32:03,894 - INFO - 已选择邮箱后缀 @outlook.com
+2026-12-13 18:32:04,274 - INFO - 已点击发送验证码
+2026-12-13 18:32:05,342 - INFO - 密码输入完成
+2026-12-13 18:32:28,105 - INFO - [INBOX] 检测到 1 封新邮件
+2026-12-13 18:32:28,656 - INFO - 提取验证码成功: 819750
+2026-12-13 18:32:29,397 - INFO - 已点击注册按钮
+2026-12-13 18:32:31,397 - INFO - 注册响应: {'status': 'success', 'message': '操作成功', 'data': {'token': '0517a265eb550efa2dd52516b7d8f559', 'auth_data': 'Bearer O6dNGx5pF7nCRNkm0iIXRoeFNUtCzojZdLNUWJsi744c6a52', 'is_admin': False}, 'error': None}
+2026-12-13 18:32:52,478 - INFO - getSubscribe 响应: {"status":"success","message":"\u64cd\u4f5c\u6210\u529f","data":{"plan_id":1,"token":"0517a265eb550efa2dd52516b7d8f559","expired_at":1797589949,"u":0,"d":0,"transfer_enable":5368709120,"email":"a1fsdfkk5@outlook.com","uuid":"14e83a8c-37af-4669-a1a0-b2c1b718cc14","device_limit":null,"speed_limit":100,"next_reset_at":null,"plan":{"id":1,"group_id":1,"transfer_enable":5,"name":"\u514d\u8d39\u4f53\u9a8c\u5957\u9910","prices":{"monthly":null,"quarterly":null,"half_yearly":null,"yearly":null,"two_year
+2026-12-13 18:32:52,478 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/0517a265eb550efa2dd52516b7d8f559
+2026-12-13 18:32:52,478 - INFO - oursvipnum 递增，新数字: 1
+2026-12-13 18:32:54,589 - INFO - 浏览器已关闭，主流程结束
