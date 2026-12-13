@@ -1345,3 +1345,55 @@ ValueError: 登录后未进入面板，当前 URL: https://www.lajiaoyun.xyz/#/l
 2026-12-13 12:37:02,746 - INFO - Clash 配置已保存: /home/runner/work/Freeairport/Freeairport/output/lajiaoyun.yaml
 2026-12-13 12:37:02,746 - INFO - 结果已写入: /home/runner/work/Freeairport/Freeairport/output/results.txt
 2026-12-13 12:37:03,759 - INFO - 浏览器已关闭，主流程结束
+2026-12-13 13:28:28,544 - INFO - 从原仓库读取邮箱池成功，共 100 个
+2026-12-13 13:28:28,546 - INFO - 准备注册邮箱: c1jnhg66@outlook.com（序号 28）
+2026-12-13 13:28:37,268 - INFO - 浏览器已启动
+2026-12-13 13:28:37,777 - INFO - 打开 lajiaoyun 注册页
+2026-12-13 13:28:40,386 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_打开网页.png
+2026-12-13 13:28:42,614 - INFO - 已选择邮箱域名: @outlook.com
+2026-12-13 13:28:42,614 - INFO - 输入邮箱成功: c1jnhg66@outlook.com
+2026-12-13 13:28:43,131 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_输入邮箱.png
+2026-12-13 13:28:46,491 - INFO - 输入密码完成
+2026-12-13 13:28:47,328 - INFO - 点击我同意
+2026-12-13 13:28:47,818 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_点击我同意.png
+2026-12-13 13:28:50,083 - INFO - 连接 IMAP 邮箱成功
+2026-12-13 13:28:50,338 - INFO - 已记录 274 封旧邮件，只取新邮件验证码
+2026-12-13 13:28:51,092 - INFO - 发送验证码按钮已点击
+2026-12-13 13:28:54,092 - INFO - [诊断] 发码接口: https://www.lajiaoyun.xyz/api/v1/passport/comm/sendEmailVerify => {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-13 13:28:55,120 - INFO - [诊断] 页面无可见提示
+2026-12-13 13:28:55,125 - INFO - [诊断] 发送按钮当前文本: '发送验证码'
+2026-12-13 13:28:55,126 - WARNING - [诊断] 按钮无倒计时，发码请求可能未被受理
+2026-12-13 13:28:55,665 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_发完邮件.png
+2026-12-13 13:28:56,189 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_发完验证码.png
+2026-12-13 13:28:59,018 - INFO - 连接 IMAP 邮箱成功
+2026-12-13 13:29:00,321 - INFO - [诊断] 新邮件主题: Security alert
+2026-12-13 13:29:00,321 - INFO - 等待邮箱中，剩余 118 S
+2026-12-13 13:29:04,091 - INFO - [诊断] 新邮件主题: Security alert
+2026-12-13 13:29:04,610 - INFO - [诊断] 新邮件主题: You shared some Google Account data with Tailscale
+2026-12-13 13:29:04,610 - INFO - 等待邮箱中，剩余 114 S
+2026-12-13 13:29:08,596 - INFO - [诊断] 新邮件主题: Security alert
+2026-12-13 13:29:09,112 - INFO - [诊断] 新邮件主题: You shared some Google Account data with Tailscale
+2026-12-13 13:29:09,373 - INFO - [诊断] 新邮件主题: Use code 167079 to log in
+2026-12-13 13:29:09,373 - INFO - 提取到验证码: 167079
+2026-12-13 13:29:10,357 - INFO - 已获取验证码
+2026-12-13 13:29:10,381 - INFO - 输入验证码完成
+2026-12-13 13:29:10,387 - INFO - counter.txt 递增，新数字已写入: 29
+2026-12-13 13:29:10,616 - INFO - 注册按钮已点击
+2026-12-13 13:29:14,120 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_点击注册后.png
+2026-12-13 13:29:14,120 - WARNING - 注册后仍停留在 https://www.lajiaoyun.xyz/#/register，继续尝试登录取订阅
+2026-12-13 13:29:14,575 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_提交后.png
+2026-12-13 13:29:15,901 - INFO - 登录按钮已点击
+2026-12-13 13:29:20,364 - INFO - 截图已保存: /home/runner/work/Freeairport/Freeairport/output/screenshots/lajiaoyun_登录后.png
+2026-12-13 13:29:20,366 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/lj/lajiaoyun.py", line 693, in run
+    self.result = self.extract_result()
+                  ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Freeairport/Freeairport/lj/lajiaoyun.py", line 610, in extract_result
+    self.login()
+  File "/home/runner/work/Freeairport/Freeairport/lj/lajiaoyun.py", line 607, in login
+    raise ValueError(f"登录后未进入面板，当前 URL: {self.tab.url}")
+ValueError: 登录后未进入面板，当前 URL: https://www.lajiaoyun.xyz/#/login
+
+2026-12-13 13:29:20,367 - INFO - 失败标记已写入 output/FAILED.txt
+2026-12-13 13:29:21,376 - INFO - 浏览器已关闭，主流程结束

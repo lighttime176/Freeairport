@@ -1,4 +1,4 @@
-当前邮箱: b1ttjy777@outlook.com
+当前邮箱: c1jnhg66@outlook.com
 错误信息: 登录后未进入面板，当前 URL: https://www.lajiaoyun.xyz/#/login
 
 Traceback (most recent call last):
