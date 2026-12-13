@@ -135,15 +135,18 @@ def extract_code_from_mail(server, num):
     return None
 
 
-def wait_verify_code(known_ids, timeout=180):
+def wait_verify_code(known_ids, timeout=240):
     """轮询收件箱，只处理新邮件，返回验证码。"""
     server = imap_connect()
     deadline = time.time() + timeout
+    rounds = 0
     try:
         while time.time() < deadline:
             try:
                 ids = get_mail_ids(server)
                 new_ids = [i for i in ids if i not in known_ids]
+                if new_ids and rounds % 2 == 0:
+                    logger.info(f"检测到 {len(new_ids)} 封新邮件，正在解析")
                 for num in reversed(new_ids):
                     code = extract_code_from_mail(server, num)
                     if code:
@@ -156,6 +159,7 @@ def wait_verify_code(known_ids, timeout=180):
                 except Exception:
                     pass
                 server = imap_connect()
+            rounds += 1
             time.sleep(5)
     finally:
         try:
@@ -236,7 +240,8 @@ def main():
         except ValueError:
             number = 0
 
-    sign_email = emails[number % len(emails)] + "@outlook.com"
+    sign_prefix = emails[number % len(emails)]
+    sign_email = sign_prefix + "@outlook.com"
     logger.info(f"准备注册邮箱: {sign_email}")
 
     # 先记录已有邮件，之后只认新邮件
@@ -268,9 +273,23 @@ def main():
                 raise ValueError(f"找不到输入框: {placeholder}")
             ele.input(value)
 
+        # 选择邮箱后缀：站点默认 @gmail.com，前端会把后缀拼到输入框内容后面，
+        # 所以输入框只能填前缀（和 coco 的 outlook 邮箱体系保持一致）。
+        tab.ele("css=.n-base-selection-input", timeout=10).click()
+        time.sleep(0.5)
+        suffix_ok = False
+        for option in tab.eles("css=.n-base-select-option"):
+            if option.text.strip() == "@outlook.com":
+                option.click()
+                suffix_ok = True
+                break
+        if not suffix_ok:
+            raise ValueError("邮箱后缀下拉中未找到 @outlook.com")
+        logger.info("已选择邮箱后缀 @outlook.com")
+
         # 填写邮箱并发送验证码
         # 注意：不能用 text=注册 定位按钮，会先匹配到页面 title（"注册 | 我享云"）
-        inp("邮箱", sign_email)
+        inp("邮箱", sign_prefix)
         tab.ele("css=button.n-button--primary-type", timeout=10).click()
         logger.info("已点击发送验证码")
         time.sleep(1)
@@ -281,7 +300,7 @@ def main():
         logger.info("密码输入完成")
 
         # 等待验证码
-        code = wait_verify_code(known_ids, timeout=180)
+        code = wait_verify_code(known_ids, timeout=240)
         inp("邮箱验证码", code)
         tab.get_screenshot(path=os.path.join(HERE, "02_filled.png"), full_page=True)
 
