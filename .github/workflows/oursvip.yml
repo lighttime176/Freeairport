@@ -49,6 +49,7 @@ jobs:
           ydyp: ${{ secrets.YDYP }}
 
       - name: Commit all changes
+        if: always()
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
@@ -56,6 +57,7 @@ jobs:
           git diff-index --quiet HEAD || git commit -m "Update oursvip subscription"
 
       - name: Push changes
+      if: always()
         uses: ad-m/github-push-action@v0.8.0
         with:
           github_token: ${{ secrets.TOKEN }}
