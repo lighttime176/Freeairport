@@ -15,6 +15,7 @@ import re
 import sys
 import time
 import traceback
+from datetime import datetime, timezone
 from email.header import decode_header
 
 import requests
@@ -38,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NUM_FILE = os.path.join(HERE, "oursvipnum.txt")
 URL_FILE = os.path.join(HERE, "oursvipurls.txt")
 LOG_FILE = os.path.join(HERE, "oursvip.log")
+STATUS_FILE = os.path.join(HERE, "status.json")
 HTML_FILE = os.path.join(HERE, "debug_browser.html")
 
 SESSION = requests.Session()
@@ -67,6 +69,19 @@ def logging_init():
 
 
 logger = logging_init()
+
+
+def write_status(result, stage, used_number):
+    """记录本次运行结果（不含订阅链接/密码等敏感信息）。"""
+    status = {
+        "result": result,
+        "stage": stage,
+        "used_number": used_number,
+        "time": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(STATUS_FILE, "w", encoding="utf-8") as f:
+        json.dump(status, f, ensure_ascii=False, indent=2)
+        f.write("\n")
 
 
 # ============================================================
@@ -279,29 +294,43 @@ def main():
         except ValueError:
             number = 0
 
+    # 尝试即消耗序号：不管成败这个邮箱只用一次，避免注册成功但抓链接
+    # 失败时重试撞"已注册"永久卡死（简单版修复）
+    used_number = number
+    with open(NUM_FILE, "w", encoding="utf-8") as f:
+        f.write(str(number + 1))
+    logger.info(f"序号已消耗: {used_number}，下次使用: {number + 1}")
+    stage = "other"
+
     sign_prefix = emails[number % len(emails)]
     sign_email = sign_prefix + "@outlook.com"
     logger.info(f"准备注册邮箱: {sign_email}")
 
-    # 先记录已有邮件，之后只认新邮件
-    server = imap_connect()
-    known_map = snapshot_mailboxes(server)
-    server.logout()
-    logger.info("已记录各文件夹邮件快照")
+    try:
+        # 先记录已有邮件，之后只认新邮件
+        server = imap_connect()
+        known_map = snapshot_mailboxes(server)
+        server.logout()
+        logger.info("已记录各文件夹邮件快照")
 
-    co = ChromiumOptions().auto_port()
-    co.headless(True)
-    co.set_argument("--no-sandbox")
-    co.set_argument("--headless=new")
-    co.set_argument("--disable-gpu")
-    co.set_argument("--blink-settings=imagesEnabled=false")
-    if os.path.exists("/opt/google/chrome/google-chrome"):
-        co.set_paths(browser_path="/opt/google/chrome/google-chrome")
+        co = ChromiumOptions().auto_port()
+        co.headless(True)
+        co.set_argument("--no-sandbox")
+        co.set_argument("--headless=new")
+        co.set_argument("--disable-gpu")
+        co.set_argument("--blink-settings=imagesEnabled=false")
+        if os.path.exists("/opt/google/chrome/google-chrome"):
+            co.set_paths(browser_path="/opt/google/chrome/google-chrome")
 
-    browser = ChromiumPage(co)
-    tab = browser.latest_tab
+        browser = ChromiumPage(co)
+        tab = browser.latest_tab
+    except Exception:
+        write_status("failed", stage, used_number)
+        raise
+
 
     try:
+        stage = "register"
         tab.get(REGISTER_URL, timeout=30)
         tab.wait.doc_loaded()
         time.sleep(1.5)
@@ -363,6 +392,7 @@ def main():
         if not reg_btn:
             reg_btn = tab.ele('xpath://button[@type="submit" or contains(., "注册")]', timeout=10)
         reg_btn.click()
+        stage = "capture"
         logger.info("已点击注册按钮")
 
         auth_data = None
@@ -410,11 +440,7 @@ def main():
         with open(URL_FILE, "w", encoding="utf-8") as f:
             f.write(link + "\n")
 
-        # 计数器递增
-        number += 1
-        with open(NUM_FILE, "w", encoding="utf-8") as f:
-            f.write(str(number))
-        logger.info(f"oursvipnum 递增，新数字: {number}")
+        write_status("success", "capture", used_number)
 
         send_notification(
             title="🎉 我享云账号注册成功",
@@ -423,6 +449,7 @@ def main():
         print("SUBSCRIBE_LINK=" + link)
 
     except Exception as error:
+        write_status("failed", stage, used_number)
         exc_type, exc_value, exc_tb = sys.exc_info()
         stack = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
         logger.error(f"脚本执行报错:\n{stack}")
