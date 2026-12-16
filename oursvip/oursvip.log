@@ -54,3 +54,17 @@
 2026-12-15 22:20:23,020 - INFO - 注册响应: {'status': 'success', 'message': '操作成功', 'data': {'token': 'ecef46554f8ec1fb008fe69fb4459e22', 'auth_data': 'Bearer QzN68Mur27fncE7T0DTcLFGKyn467p4VkGuPB7XR265771f9', 'is_admin': False}, 'error': None}
 2026-12-15 22:20:24,856 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/ecef46554f8ec1fb008fe69fb4459e22
 2026-12-15 22:20:27,906 - INFO - 浏览器已关闭，主流程结束
+2026-12-16 12:46:48,854 - INFO - 序号已消耗: 4，下次使用: 5
+2026-12-16 12:46:48,854 - INFO - 准备注册邮箱: a1nnhj666@outlook.com
+2026-12-16 12:46:54,815 - INFO - 邮箱文件夹快照: INBOX:407, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:0, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:5, &i6KWBZCuTvY-:0
+2026-12-16 12:46:55,044 - INFO - 已记录各文件夹邮件快照
+2026-12-16 12:47:12,026 - INFO - 已选择邮箱后缀 @outlook.com
+2026-12-16 12:47:12,479 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-16 12:47:13,808 - INFO - 发码接口响应: {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-16 12:47:13,863 - INFO - 密码输入完成
+2026-12-16 12:47:35,885 - INFO - [INBOX] 检测到 1 封新邮件
+2026-12-16 12:47:36,829 - INFO - 提取验证码成功: 111691
+2026-12-16 12:47:37,493 - INFO - 已点击注册按钮
+2026-12-16 12:47:37,886 - INFO - 注册响应: {'status': 'success', 'message': '操作成功', 'data': {'token': 'd76929beedd685da719d322e90967456', 'auth_data': 'Bearer wtgwW7jeXM93Oq3roORcgloWijhIkW82lP96mU4e152cdf3e', 'is_admin': False}, 'error': None}
+2026-12-16 12:47:39,755 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/d76929beedd685da719d322e90967456
+2026-12-16 12:47:41,843 - INFO - 浏览器已关闭，主流程结束
