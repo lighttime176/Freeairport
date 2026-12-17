@@ -68,3 +68,16 @@
 2026-12-16 12:47:37,886 - INFO - 注册响应: {'status': 'success', 'message': '操作成功', 'data': {'token': 'd76929beedd685da719d322e90967456', 'auth_data': 'Bearer wtgwW7jeXM93Oq3roORcgloWijhIkW82lP96mU4e152cdf3e', 'is_admin': False}, 'error': None}
 2026-12-16 12:47:39,755 - INFO - 成功找到订阅链接: https://subscribe.oursvip.com/s/d76929beedd685da719d322e90967456
 2026-12-16 12:47:41,843 - INFO - 浏览器已关闭，主流程结束
+2026-12-17 08:31:34,591 - INFO - 序号已消耗: 5，下次使用: 6
+2026-12-17 08:31:34,591 - INFO - 准备注册邮箱: b1gfjyiji7@outlook.com
+2026-12-17 08:31:39,668 - INFO - 邮箱文件夹快照: INBOX:417, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:0, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:5, &i6KWBZCuTvY-:0
+2026-12-17 08:31:39,868 - INFO - 已记录各文件夹邮件快照
+2026-12-17 08:31:46,146 - INFO - 已选择邮箱后缀 @outlook.com
+2026-12-17 08:31:46,400 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-17 08:31:59,498 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 372, in main
+    raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
+RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）
+
+2026-12-17 08:32:01,557 - INFO - 浏览器已关闭，主流程结束

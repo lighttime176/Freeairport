@@ -1,6 +1,6 @@
 {
-  "result": "success",
-  "stage": "capture",
-  "used_number": 4,
-  "time": "2026-12-16T04:47:39.756477+00:00"
+  "result": "failed",
+  "stage": "register",
+  "used_number": 5,
+  "time": "2026-12-17T00:31:59.497808+00:00"
 }
