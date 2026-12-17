@@ -204,7 +204,7 @@ def wait_verify_code(known_map, expect_addr, timeout=300):
                         code = extract_code_from_mail(server, num, box, expect_addr=expect_addr)
                         known_map.setdefault(box, set()).add(num)
                         if code:
-                            logger.info(f"提取验证码成功: {code}")
+                            logger.info("提取验证码成功（不记录验证码）")
                             return code
             except Exception as e:
                 logger.warning(f"读取邮箱异常，重连: {e}")
@@ -269,7 +269,7 @@ def fetch_subscribe_via_api(auth_data):
                 headers={"Authorization": token, "Content-Type": "application/x-www-form-urlencoded"},
                 timeout=20,
             )
-            logger.info(f"getSubscribe 响应: {r.text[:500]}")
+            logger.info(f"getSubscribe 响应长度: {len(r.text)}（不记录内容）")
             link = extract_subscribe(r.text)
             if link:
                 return link
@@ -342,21 +342,51 @@ def main():
                 raise ValueError(f"找不到输入框: {placeholder}")
             ele.input(value)
 
-        # 选择邮箱后缀 @outlook.com
-        tab.ele("css=.n-base-selection-input", timeout=10).click()
-        time.sleep(0.5)
-        suffix_ok = False
-        for option in tab.eles("css=.n-base-select-option"):
-            if option.text.strip() == "@outlook.com":
-                option.click()
-                suffix_ok = True
-                break
-        if not suffix_ok:
-            raise ValueError("邮箱后缀下拉中未找到 @outlook.com")
-        logger.info("已选择邮箱后缀 @outlook.com")
+        # 选择邮箱后缀 @outlook.com，并回读确认真的选上了。
+        # 2026-12-17 两次失败就是点选没生效、后缀停在默认 @qq.com，
+        # 前端校验不过、根本不发 sendEmailVerify 请求；只看"点过选项"
+        # 不够，必须以界面上实际显示的后缀为准，没选上就重试。
+        def current_suffix():
+            ele = tab.ele("css=.n-base-selection-input", timeout=5)
+            if not ele:
+                return ""
+            return (ele.text or ele.attr("value") or "").strip()
+
+        def select_suffix(attempts=3):
+            for attempt in range(1, attempts + 1):
+                if "@outlook.com" in current_suffix():
+                    return True
+                tab.ele("css=.n-base-selection-input", timeout=10).click()
+                time.sleep(0.8)
+                for option in tab.eles("css=.n-base-select-option"):
+                    if option.text.strip() == "@outlook.com":
+                        option.click()
+                        break
+                time.sleep(0.8)
+                shown = current_suffix()
+                if "@outlook.com" in shown:
+                    logger.info(f"已选择邮箱后缀 @outlook.com（第 {attempt} 次尝试）")
+                    return True
+                logger.warning(
+                    f"邮箱后缀未选上（第 {attempt} 次，界面显示: {shown or '空'}），重试"
+                )
+            return False
+
+        if not select_suffix():
+            tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
+            raise ValueError("邮箱后缀多次选择仍未切到 @outlook.com")
 
         # 填写邮箱并精准定位“发送”按钮，同步监听发码接口响应
         inp("邮箱", sign_prefix)
+        # 填邮箱后后缀可能被前端重置，点发送前再确认一次
+        if "@outlook.com" not in current_suffix():
+            logger.warning("填邮箱后后缀被重置，重新选择 @outlook.com")
+            if not select_suffix():
+                tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
+                raise ValueError("邮箱后缀被重置后仍未切到 @outlook.com")
+            email_ele = tab.ele('css=input[placeholder="邮箱"]', timeout=10)
+            if email_ele and not (email_ele.attr("value") or "").strip():
+                inp("邮箱", sign_prefix)
         send_btn = tab.ele('xpath://button[contains(., "发送")]', timeout=10)
         if not send_btn:
             raise ValueError("未找到发送验证码按钮")
@@ -406,7 +436,7 @@ def main():
                 except Exception:
                     pass
             if "passport/auth/register" in url_str:
-                logger.info(f"注册响应: {str(body)[:800]}")
+                logger.info("注册响应已收到（不记录 token）")
                 if isinstance(body, dict):
                     auth_data = (body.get("data") or {}).get("auth_data")
             elif "user/getSubscribe" in url_str:
@@ -436,7 +466,7 @@ def main():
         if not link:
             raise ValueError("未能通过任何途径找到订阅链接")
 
-        logger.info(f"成功找到订阅链接: {link}")
+        logger.info("成功找到订阅链接（不记录链接）")
         with open(URL_FILE, "w", encoding="utf-8") as f:
             f.write(link + "\n")
 
@@ -446,7 +476,7 @@ def main():
             title="🎉 我享云账号注册成功",
             content=f"邮箱: {sign_email}\n订阅链接:\n{link}",
         )
-        print("SUBSCRIBE_LINK=" + link)
+        print("SUBSCRIBE_LINK_CAPTURED")
 
     except Exception as error:
         write_status("failed", stage, used_number)
