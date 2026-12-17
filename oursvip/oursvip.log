@@ -81,3 +81,16 @@ Traceback (most recent call last):
 RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）
 
 2026-12-17 08:32:01,557 - INFO - 浏览器已关闭，主流程结束
+2026-12-17 08:34:34,242 - INFO - 序号已消耗: 6，下次使用: 7
+2026-12-17 08:34:34,242 - INFO - 准备注册邮箱: a1fgrgrttt5@outlook.com
+2026-12-17 08:34:40,026 - INFO - 邮箱文件夹快照: INBOX:417, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:0, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:5, &i6KWBZCuTvY-:0
+2026-12-17 08:34:40,254 - INFO - 已记录各文件夹邮件快照
+2026-12-17 08:34:53,619 - INFO - 已选择邮箱后缀 @outlook.com
+2026-12-17 08:34:53,961 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-17 08:35:06,890 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 372, in main
+    raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
+RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）
+
+2026-12-17 08:35:08,761 - INFO - 浏览器已关闭，主流程结束
