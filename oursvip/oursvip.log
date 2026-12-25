@@ -164,3 +164,22 @@ RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证�
 2026-12-25 11:12:34,227 - INFO - 注册响应已收到（不记录 token）
 2026-12-25 11:12:35,869 - INFO - 成功找到订阅链接（不记录链接）
 2026-12-25 11:12:37,928 - INFO - 浏览器已关闭，主流程结束
+2026-12-25 12:33:48,251 - INFO - 序号已消耗: 12，下次使用: 13
+2026-12-25 12:33:48,251 - INFO - 准备注册邮箱: a1gfdsg55@outlook.com
+2026-12-25 12:33:54,639 - INFO - 邮箱文件夹快照: INBOX:492, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
+2026-12-25 12:33:54,831 - INFO - 已记录各文件夹邮件快照
+2026-12-25 12:34:15,352 - INFO - 已选择邮箱后缀 @outlook.com（第 1 次尝试）
+2026-12-25 12:34:15,659 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-25 12:34:16,910 - INFO - 发码接口响应: {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-25 12:34:16,946 - INFO - 密码输入完成
+2026-12-25 12:34:35,200 - INFO - [INBOX] 检测到 1 封新邮件
+2026-12-25 12:34:35,594 - INFO - 提取验证码成功（不记录验证码）
+2026-12-25 12:34:36,179 - INFO - 已点击注册按钮
+2026-12-25 12:34:36,421 - INFO - 注册响应已收到（不记录 token）
+2026-12-25 12:35:03,683 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 467, in main
+    raise ValueError("未能通过任何途径找到订阅链接")
+ValueError: 未能通过任何途径找到订阅链接
+
+2026-12-25 12:35:05,339 - INFO - 浏览器已关闭，主流程结束
