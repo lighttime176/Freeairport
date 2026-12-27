@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite6
+版本: 2026-12-27-invite7
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -434,12 +434,10 @@ def main():
             "OURSIP_SEED_PASSWORD（已有账号登录后生成邀请码）"
         )
 
-    # 尝试即消耗序号：不管成败这个邮箱只用一次，避免注册成功但抓链接
-    # 失败时重试撞"已注册"永久卡死（简单版修复）
+    # 序号只在发码接口成功后才消耗（invite7）：发码前失败（人机验证等）
+    # 账号根本没注册，不该烧序号。发码成功后才写 number+1，避免注册成功
+    # 但抓链接失败时重试撞"已注册"。
     used_number = number
-    with open(NUM_FILE, "w", encoding="utf-8") as f:
-        f.write(str(number + 1))
-    logger.info(f"序号已消耗: {used_number}，下次使用: {number + 1}")
     stage = "other"
 
     sign_prefix = emails[number % len(emails)]
@@ -603,6 +601,10 @@ def main():
         logger.info(f"发码接口响应: {str(send_body)[:300]}")
         if isinstance(send_body, dict) and send_body.get("data") is not True and send_body.get("status") == "fail":
             raise RuntimeError(f"发码接口返回失败: {send_body}")
+
+        with open(NUM_FILE, "w", encoding="utf-8") as f:
+            f.write(str(used_number + 1))
+        logger.info(f"发码成功，序号已消耗: {used_number}，下次使用: {used_number + 1}")
 
         # 等待验证码（校验目标邮箱地址）
         code = wait_verify_code(known_map, expect_addr=sign_email, timeout=300)
