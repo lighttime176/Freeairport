@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite3
+版本: 2026-12-27-invite4
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -581,12 +581,13 @@ def main():
                         _loc = _target.rect.viewport_location
                         _size = _target.rect.size
                         logger.info(f"Turnstile iframe: loc={_loc} size={_size}，点击复选框")
-                        tab.actions.move_to(_target, offset_x=28, offset_y=28, duration=0.6).click()
+                        # 元素定位点击在 iframe 上抛 ValueError（run #24），改坐标点击
+                        tab.actions.move_to((_loc[0] + 28, _loc[1] + 32), duration=0.6).click()
                         _clicked_at.append(_elapsed)
                     else:
                         logger.warning("未找到 Turnstile iframe")
                 except Exception as _e:
-                    logger.warning(f"点击 Turnstile 复选框失败: {type(_e).__name__}")
+                    logger.warning(f"点击 Turnstile 复选框失败: {type(_e).__name__}: {str(_e)[:120]}")
         tab.listen.stop()
         if not send_pkt:
             tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
