@@ -1,7 +1,7 @@
 {
   "result": "failed",
-  "stage": "capture",
-  "used_number": 14,
-  "time": "2026-12-27T04:58:31.649943+00:00",
-  "seed_number": 11
+  "stage": "register",
+  "used_number": 15,
+  "seed_number": 11,
+  "time": "2026-12-27T05:23:47.598028+00:00"
 }
