@@ -47,6 +47,9 @@ jobs:
         run: python oursvip/oursvip.py
         env:
           ydyp: ${{ secrets.YDYP }}
+          OURSIP_INVITE_CODE: ${{ secrets.OURSIP_INVITE_CODE }}
+          OURSIP_SEED_EMAIL: ${{ secrets.OURSIP_SEED_EMAIL }}
+          OURSIP_SEED_PASSWORD: ${{ secrets.OURSIP_SEED_PASSWORD }}
 
       - name: Commit all changes
         if: always()

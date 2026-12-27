@@ -3,6 +3,11 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
+版本: 2026-12-27-invite1
+  上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
+  注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
+  根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
+  预检并取得邀请码，拿不到时在消耗邮箱序号/发验证码之前明确报错停下。
 """
 
 import ast
@@ -72,11 +77,23 @@ logger = logging_init()
 
 
 def write_status(result, stage, used_number):
-    """记录本次运行结果（不含订阅链接/密码等敏感信息）。"""
+    """记录本次运行结果（不含订阅链接/密码等敏感信息）。
+
+    seed_number = 上次成功注册的邮箱序号，下次可尝试用该账号登录
+    生成邀请码（自链式邀请）；失败时保留旧值不覆盖。
+    """
+    seed_number = used_number if result == "success" else None
+    if seed_number is None:
+        try:
+            with open(STATUS_FILE, encoding="utf-8") as f:
+                seed_number = json.load(f).get("seed_number")
+        except Exception:
+            seed_number = None
     status = {
         "result": result,
         "stage": stage,
         "used_number": used_number,
+        "seed_number": seed_number,
         "time": datetime.now(timezone.utc).isoformat(),
     }
     with open(STATUS_FILE, "w", encoding="utf-8") as f:
@@ -279,6 +296,118 @@ def fetch_subscribe_via_api(auth_data):
 
 
 # ============================================================
+# 3.5 强制邀请码（2026-12-25 上游开启 is_invite_force）
+# ============================================================
+def invite_required(config):
+    """guest/comm/config 是否要求必填邀请码。"""
+    return bool(isinstance(config, dict) and config.get("is_invite_force"))
+
+
+def pick_invite_code(codes):
+    """从 invite/fetch 的 codes 里挑一个未使用的邀请码（不记录码值）。
+
+    codes 元素可能是 dict（code/status 等字段）或纯字符串；status 为
+    1/True/used 时视为已用跳过，其余优先取第一个。
+    """
+    if not codes:
+        return None
+    fallback = None
+    for item in codes:
+        if isinstance(item, str):
+            code, used = item.strip(), False
+        elif isinstance(item, dict):
+            code = str(item.get("code") or "").strip()
+            used = item.get("status") in (1, True, "1", "used") or bool(item.get("used_at"))
+        else:
+            continue
+        if not code:
+            continue
+        if not used:
+            return code
+        if fallback is None:
+            fallback = code
+    return fallback
+
+
+def _api_json(method, path, auth=None, **kw):
+    headers = {"User-Agent": "Mozilla/5.0"}
+    if auth:
+        headers["Authorization"] = auth
+    r = SESSION.request(method, SITE + path, headers=headers, timeout=20, **kw)
+    try:
+        return r.status_code, r.json()
+    except Exception:
+        return r.status_code, {}
+
+
+def invite_code_via_login(email, password, label):
+    """登录已有账号取/生成邀请码；只记成败，不记录账号、密码、码值。"""
+    try:
+        status, body = _api_json(
+            "POST", "/api/v1/passport/auth/login",
+            json={"email": email, "password": password},
+        )
+        auth = (body.get("data") or {}).get("auth_data") if isinstance(body.get("data"), dict) else None
+        if not auth:
+            logger.warning(f"邀请码来源[{label}]登录失败: HTTP {status} {body.get('message', '')}")
+            return None
+        for attempt in range(2):
+            _, body = _api_json("GET", "/api/v1/user/invite/fetch", auth=auth)
+            codes = (body.get("data") or {}).get("codes") if isinstance(body.get("data"), dict) else None
+            code = pick_invite_code(codes)
+            if code:
+                logger.info(f"已从[{label}]取得邀请码（不记录码值）")
+                return code
+            if attempt == 0:
+                _api_json("GET", "/api/v1/user/invite/save", auth=auth)
+        logger.warning(f"邀请码来源[{label}]无可用邀请码")
+    except Exception as e:
+        logger.warning(f"邀请码来源[{label}]异常: {type(e).__name__}")
+    return None
+
+
+def obtain_invite_code(emails, number):
+    """按顺序取得邀请码；上游不强制时返回空串，强制但拿不到返回 None。
+
+    来源: 1) 环境变量 OURSIP_INVITE_CODE（GitHub secret，人工放一个码）
+          2) 环境变量种子账号 OURSIP_SEED_EMAIL / OURSIP_SEED_PASSWORD
+          3) 上次成功注册的账号（status.json seed_number + 脚本密码）
+    """
+    try:
+        _, body = _api_json("GET", "/api/v1/guest/comm/config")
+        config = body.get("data") if isinstance(body, dict) else None
+    except Exception as e:
+        logger.warning(f"读取站点配置失败，按需要邀请码处理: {type(e).__name__}")
+        config = {"is_invite_force": 1}
+    if not invite_required(config):
+        logger.info("站点当前不强制邀请码")
+        return ""
+    logger.info("站点强制邀请码，开始取得邀请码")
+    code = (os.environ.get("OURSIP_INVITE_CODE") or "").strip()
+    if code:
+        logger.info("已从环境变量取得邀请码（不记录码值）")
+        return code
+    seed_email = (os.environ.get("OURSIP_SEED_EMAIL") or "").strip()
+    seed_password = os.environ.get("OURSIP_SEED_PASSWORD") or ""
+    if seed_email and seed_password:
+        code = invite_code_via_login(seed_email, seed_password, "种子账号")
+        if code:
+            return code
+    seed_number = None
+    try:
+        with open(STATUS_FILE, encoding="utf-8") as f:
+            seed_number = json.load(f).get("seed_number")
+    except Exception:
+        pass
+    if isinstance(seed_number, int) and emails:
+        seed_email = emails[seed_number % len(emails)] + "@outlook.com"
+        code = invite_code_via_login(seed_email, PASSWORD, "上次成功账号")
+        if code:
+            return code
+    return None
+
+
+# ============================================================
 # 4. 主流程
 # ============================================================
 def main():
@@ -293,6 +422,17 @@ def main():
             number = int(f.read().strip())
         except ValueError:
             number = 0
+
+    # 邀请码预检必须在消耗序号/发验证码之前：上游强制邀请码时拿不到码，
+    # 注册请求根本发不出去，提前停下不浪费邮箱序号。
+    invite_code = obtain_invite_code(emails, number)
+    if invite_code is None:
+        write_status("failed", "invite", number)
+        raise RuntimeError(
+            "站点强制邀请码但无可用邀请码：请在 GitHub secret 设置 "
+            "OURSIP_INVITE_CODE，或设置种子账号 OURSIP_SEED_EMAIL/"
+            "OURSIP_SEED_PASSWORD（已有账号登录后生成邀请码）"
+        )
 
     # 尝试即消耗序号：不管成败这个邮箱只用一次，避免注册成功但抓链接
     # 失败时重试撞"已注册"永久卡死（简单版修复）
@@ -411,6 +551,24 @@ def main():
         inp("再次输入密码", PASSWORD)
         logger.info("密码输入完成")
 
+        # 填写邀请码（强制时必填）并回读确认真的填上了
+        if invite_code:
+            invite_ele = tab.ele('css=input[placeholder^="邀请码"]', timeout=10)
+            if not invite_ele:
+                tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
+                raise ValueError("站点强制邀请码但注册页找不到邀请码输入框")
+            invite_ele.input(invite_code)
+            time.sleep(0.5)
+            shown = (invite_ele.attr("value") or "").strip()
+            if shown != invite_code:
+                invite_ele.clear()
+                invite_ele.input(invite_code)
+                time.sleep(0.5)
+                shown = (invite_ele.attr("value") or "").strip()
+            if shown != invite_code:
+                raise ValueError("邀请码填写后回读不一致")
+            logger.info("邀请码已填写并回读确认（不记录码值）")
+
         # 等待验证码（校验目标邮箱地址）
         code = wait_verify_code(known_map, expect_addr=sign_email, timeout=300)
         inp("邮箱验证码", code)
@@ -436,21 +594,31 @@ def main():
                 except Exception:
                     pass
             if "passport/auth/register" in url_str:
-                logger.info("注册响应已收到（不记录 token）")
                 if isinstance(body, dict):
                     auth_data = (body.get("data") or {}).get("auth_data")
+                    logger.info(
+                        f"注册响应已收到: status={body.get('status')} "
+                        f"message={str(body.get('message'))[:80]} auth={'有' if auth_data else '无'}（不记录 token）"
+                    )
+                else:
+                    logger.warning("注册响应已收到但不是 JSON 对象")
             elif "user/getSubscribe" in url_str:
                 link = extract_subscribe(body)
+                logger.info(f"getSubscribe 响应已收到，提取链接: {'成功' if link else '失败'}")
                 if link:
                     break
 
         # 若注册后未自动触发 getSubscribe，手动跳转仪表盘捕获
         if not link:
+            logger.info(f"监听阶段未拿到链接: auth={'有' if auth_data else '无'}，跳转仪表盘再捕获")
             try:
                 tab.get(DASHBOARD_URL, timeout=30)
                 pkt = tab.listen.wait(timeout=12)
                 if pkt:
                     link = extract_subscribe(pkt.response.body)
+                    logger.info(f"仪表盘捕获 getSubscribe，提取链接: {'成功' if link else '失败'}")
+                else:
+                    logger.warning("仪表盘跳转后未捕获到 getSubscribe 请求（可能未登录/被退回登录页）")
             except Exception as e:
                 logger.warning(f"跳转仪表盘捕获订阅失败: {e}")
         tab.listen.stop()
@@ -462,6 +630,11 @@ def main():
             with open(HTML_FILE, "w", encoding="utf-8") as f:
                 f.write(tab.html)
             link = extract_subscribe(tab.html)
+            logger.warning(
+                f"HTML 兜底提取: {'成功' if link else '失败'}，"
+                f"页面含邀请码输入框: {'邀请码' in tab.html}，"
+                f"页面含订阅字样: {'订阅' in tab.html}"
+            )
 
         if not link:
             raise ValueError("未能通过任何途径找到订阅链接")
