@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite1
+版本: 2026-12-27-invite2
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -527,25 +527,6 @@ def main():
             email_ele = tab.ele('css=input[placeholder="邮箱"]', timeout=10)
             if email_ele and not (email_ele.attr("value") or "").strip():
                 inp("邮箱", sign_prefix)
-        send_btn = tab.ele('xpath://button[contains(., "发送")]', timeout=10)
-        if not send_btn:
-            raise ValueError("未找到发送验证码按钮")
-
-        tab.listen.start(targets="sendEmailVerify")
-        send_btn.click()
-        logger.info("已点击发送验证码按钮，等待接口响应...")
-
-        send_pkt = tab.listen.wait(timeout=12)
-        tab.listen.stop()
-        if not send_pkt:
-            tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
-            raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
-
-        send_body = send_pkt.response.body
-        logger.info(f"发码接口响应: {str(send_body)[:300]}")
-        if isinstance(send_body, dict) and send_body.get("data") is not True and send_body.get("status") == "fail":
-            raise RuntimeError(f"发码接口返回失败: {send_body}")
-
         # 填写密码
         inp("密码", PASSWORD)
         inp("再次输入密码", PASSWORD)
@@ -568,6 +549,26 @@ def main():
             if shown != invite_code:
                 raise ValueError("邀请码填写后回读不一致")
             logger.info("邀请码已填写并回读确认（不记录码值）")
+
+        send_btn = tab.ele('xpath://button[contains(., "发送")]', timeout=10)
+        if not send_btn:
+            raise ValueError("未找到发送验证码按钮")
+
+        tab.listen.start(targets="sendEmailVerify")
+        send_btn.click()
+        logger.info("已点击发送验证码按钮，等待接口响应...")
+
+        # Turnstile 人机验证弹窗可能需要几十秒自动通过，12 秒太短（run #22 实测）
+        send_pkt = tab.listen.wait(timeout=90)
+        tab.listen.stop()
+        if not send_pkt:
+            tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
+            raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
+
+        send_body = send_pkt.response.body
+        logger.info(f"发码接口响应: {str(send_body)[:300]}")
+        if isinstance(send_body, dict) and send_body.get("data") is not True and send_body.get("status") == "fail":
+            raise RuntimeError(f"发码接口返回失败: {send_body}")
 
         # 等待验证码（校验目标邮箱地址）
         code = wait_verify_code(known_map, expect_addr=sign_email, timeout=300)
