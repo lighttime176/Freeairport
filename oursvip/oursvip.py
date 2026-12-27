@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite5
+版本: 2026-12-27-invite6
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -454,10 +454,15 @@ def main():
         logger.info("已记录各文件夹邮件快照")
 
         co = ChromiumOptions().auto_port()
-        co.headless(True)
+        # Turnstile 对 headless 判定更严（#25/#26 点中复选框仍不过）；
+        # workflow 里用 xvfb 有头模式跑，OURSIP_HEADLESS=0 时不加 headless
+        if os.environ.get("OURSIP_HEADLESS", "1") != "0":
+            co.headless(True)
+            co.set_argument("--headless=new")
         co.set_argument("--no-sandbox")
-        co.set_argument("--headless=new")
         co.set_argument("--disable-gpu")
+        co.set_argument("--disable-blink-features=AutomationControlled")
+        co.set_argument("--window-size=1280,900")
         if os.path.exists("/opt/google/chrome/google-chrome"):
             co.set_paths(browser_path="/opt/google/chrome/google-chrome")
 
@@ -583,7 +588,7 @@ def main():
                         logger.info(f"Turnstile iframe: page_loc={_loc} size={_size}，点击复选框")
                         # 元素点击抛 ValueError（#24）；viewport 坐标会被重复减滚动（#25），
                         # actions 坐标点击要传页面坐标
-                        tab.actions.move_to((_loc[0] + 28, _loc[1] + 32), duration=0.6).click()
+                        tab.actions.move_to((_loc[0] + 20, _loc[1] + 32), duration=0.8).click()
                         _clicked_at.append(_elapsed)
                     else:
                         logger.warning("未找到 Turnstile iframe")

@@ -28,7 +28,7 @@ jobs:
       - name: Install Chinese Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji xvfb
           sudo fc-cache -f -v
 
       - name: Set UTF-8 Environment
@@ -44,8 +44,9 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
       - name: Run oursvip registration
-        run: python oursvip/oursvip.py
+        run: xvfb-run -a python oursvip/oursvip.py
         env:
+          OURSIP_HEADLESS: "0"
           ydyp: ${{ secrets.YDYP }}
           OURSIP_INVITE_CODE: ${{ secrets.OURSIP_INVITE_CODE }}
           OURSIP_SEED_EMAIL: ${{ secrets.OURSIP_SEED_EMAIL }}
