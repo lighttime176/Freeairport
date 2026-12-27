@@ -202,3 +202,22 @@ Traceback (most recent call last):
 ValueError: 未能通过任何途径找到订阅链接
 
 2026-12-26 09:34:05,282 - INFO - 浏览器已关闭，主流程结束
+2026-12-27 12:57:28,659 - INFO - 序号已消耗: 14，下次使用: 15
+2026-12-27 12:57:28,660 - INFO - 准备注册邮箱: a1jghfj88@outlook.com
+2026-12-27 12:57:35,340 - INFO - 邮箱文件夹快照: INBOX:532, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:3, &i6KWBZCuTvY-:0
+2026-12-27 12:57:35,574 - INFO - 已记录各文件夹邮件快照
+2026-12-27 12:57:43,244 - INFO - 已选择邮箱后缀 @outlook.com（第 1 次尝试）
+2026-12-27 12:57:43,570 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-27 12:57:44,939 - INFO - 发码接口响应: {'status': 'success', 'message': '操作成功', 'data': True, 'error': None}
+2026-12-27 12:57:44,975 - INFO - 密码输入完成
+2026-12-27 12:58:01,666 - INFO - [INBOX] 检测到 1 封新邮件
+2026-12-27 12:58:02,955 - INFO - 提取验证码成功（不记录验证码）
+2026-12-27 12:58:04,054 - INFO - 已点击注册按钮
+2026-12-27 12:58:04,325 - INFO - 注册响应已收到（不记录 token）
+2026-12-27 12:58:31,651 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 467, in main
+    raise ValueError("未能通过任何途径找到订阅链接")
+ValueError: 未能通过任何途径找到订阅链接
+
+2026-12-27 12:58:33,479 - INFO - 浏览器已关闭，主流程结束
