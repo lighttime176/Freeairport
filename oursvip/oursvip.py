@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite2
+版本: 2026-12-27-invite3
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -458,7 +458,6 @@ def main():
         co.set_argument("--no-sandbox")
         co.set_argument("--headless=new")
         co.set_argument("--disable-gpu")
-        co.set_argument("--blink-settings=imagesEnabled=false")
         if os.path.exists("/opt/google/chrome/google-chrome"):
             co.set_paths(browser_path="/opt/google/chrome/google-chrome")
 
@@ -558,8 +557,36 @@ def main():
         send_btn.click()
         logger.info("已点击发送验证码按钮，等待接口响应...")
 
-        # Turnstile 人机验证弹窗可能需要几十秒自动通过，12 秒太短（run #22 实测）
-        send_pkt = tab.listen.wait(timeout=90)
+        # Turnstile 人机验证：run #22/#23 实测弹窗停在「请验证您是真人」，
+        # 不点复选框不会自动通过。轮询等待发码接口，期间定位 Turnstile
+        # iframe 并点击其左侧复选框（坐标点击，iframe 内元素不可直接定位）。
+        send_pkt = None
+        _clicked_at = []
+        for _elapsed in range(0, 90, 5):
+            send_pkt = tab.listen.wait(timeout=5)
+            if send_pkt:
+                break
+            if _elapsed in (5, 35):
+                try:
+                    _frames = tab.eles('css:iframe', timeout=3) or []
+                    _target = None
+                    for _f in _frames:
+                        _src = (_f.attr("src") or "") + (_f.attr("title") or "")
+                        if "challenges.cloudflare" in _src or "turnstile" in _src.lower():
+                            _target = _f
+                            break
+                    if _target is None and _frames:
+                        _target = _frames[-1]
+                    if _target is not None:
+                        _loc = _target.rect.viewport_location
+                        _size = _target.rect.size
+                        logger.info(f"Turnstile iframe: loc={_loc} size={_size}，点击复选框")
+                        tab.actions.move_to(_target, offset_x=28, offset_y=28, duration=0.6).click()
+                        _clicked_at.append(_elapsed)
+                    else:
+                        logger.warning("未找到 Turnstile iframe")
+                except Exception as _e:
+                    logger.warning(f"点击 Turnstile 复选框失败: {type(_e).__name__}")
         tab.listen.stop()
         if not send_pkt:
             tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
