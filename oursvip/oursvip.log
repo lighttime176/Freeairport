@@ -375,3 +375,22 @@ Traceback (most recent call last):
 ValueError: 找不到输入框: 邮箱
 
 2026-12-28 22:38:37,706 - INFO - 浏览器已关闭，主流程结束
+2026-12-28 22:44:25,579 - INFO - 站点强制邀请码，开始取得邀请码
+2026-12-28 22:44:25,579 - INFO - 已从环境变量取得邀请码（不记录码值）
+2026-12-28 22:44:25,579 - INFO - 准备注册邮箱: b1ttjy777@outlook.com
+2026-12-28 22:44:31,702 - INFO - 邮箱文件夹快照: INBOX:577, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
+2026-12-28 22:44:32,357 - INFO - 已记录各文件夹邮件快照
+2026-12-28 22:44:37,512 - INFO - 使用 CloakBrowser 二进制: /home/runner/.cloakbrowser/chromium-146.0.7680.177.5/chrome
+2026-12-28 22:44:46,594 - INFO - 已选择邮箱后缀 @outlook.com（第 1 次尝试）
+2026-12-28 22:45:16,690 - INFO - 密码输入完成
+2026-12-28 22:45:22,212 - INFO - 邀请码已填写并回读确认（不记录码值）
+2026-12-28 22:45:22,442 - INFO - 已点击发送验证码按钮，等待接口响应...
+2026-12-28 22:45:32,479 - INFO - Turnstile iframe: page_loc=(490, 327.203125) size=(300, 65)，点击复选框
+2026-12-28 22:46:03,486 - INFO - Turnstile iframe: page_loc=(490, 327.203125) size=(300, 65)，点击复选框
+2026-12-28 22:46:55,336 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 624, in main
+    raise RuntimeError("未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）")
+RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）
+
+2026-12-28 22:46:58,538 - INFO - 浏览器已关闭，主流程结束
