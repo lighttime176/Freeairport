@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-28-invite8-cloak3
+版本: 2026-12-28-invite8-cloak4
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -488,8 +488,23 @@ def main():
         time.sleep(1.5)
         tab.get_screenshot(path=os.path.join(HERE, "01_open.png"), full_page=True)
 
+        # CloakBrowser 指纹 locale 为英文，注册页 placeholder 变英文（#31 实测），中英都认
+        PLACEHOLDER_ALT = {
+            "邮箱": ["邮箱", "Email"],
+            "密码": ["密码", "Password"],
+            "再次输入密码": ["再次输入密码", "Enter password again"],
+            "邮箱验证码": ["邮箱验证码", "Email verification code"],
+        }
+
+        def find_input(placeholder, timeout=10):
+            for ph in PLACEHOLDER_ALT.get(placeholder, [placeholder]):
+                ele = tab.ele(f'css=input[placeholder="{ph}"]', timeout=timeout)
+                if ele:
+                    return ele
+            return None
+
         def inp(placeholder, value):
-            ele = tab.ele(f'css=input[placeholder="{placeholder}"]', timeout=10)
+            ele = find_input(placeholder)
             if not ele:
                 raise ValueError(f"找不到输入框: {placeholder}")
             ele.input(value)
@@ -536,7 +551,7 @@ def main():
             if not select_suffix():
                 tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
                 raise ValueError("邮箱后缀被重置后仍未切到 @outlook.com")
-            email_ele = tab.ele('css=input[placeholder="邮箱"]', timeout=10)
+            email_ele = find_input("邮箱")
             if email_ele and not (email_ele.attr("value") or "").strip():
                 inp("邮箱", sign_prefix)
         # 填写密码
@@ -546,7 +561,8 @@ def main():
 
         # 填写邀请码（强制时必填）并回读确认真的填上了
         if invite_code:
-            invite_ele = tab.ele('css=input[placeholder^="邀请码"]', timeout=10)
+            invite_ele = (tab.ele('css=input[placeholder^="邀请码"]', timeout=5)
+                          or tab.ele('css=input[placeholder^="Invitation Code"]', timeout=5))
             if not invite_ele:
                 tab.get_screenshot(path=os.path.join(HERE, "debug_send_fail.png"), full_page=True)
                 raise ValueError("站点强制邀请码但注册页找不到邀请码输入框")
@@ -562,7 +578,7 @@ def main():
                 raise ValueError("邀请码填写后回读不一致")
             logger.info("邀请码已填写并回读确认（不记录码值）")
 
-        send_btn = tab.ele('xpath://button[contains(., "发送")]', timeout=10)
+        send_btn = tab.ele('xpath://button[contains(., "发送") or contains(., "Send")]', timeout=10)
         if not send_btn:
             raise ValueError("未找到发送验证码按钮")
 
@@ -625,7 +641,7 @@ def main():
         tab.listen.start(targets=["passport/auth/register", "user/getSubscribe"])
         reg_btn = tab.ele("css=button.h-9.w-full.rounded-md", timeout=10)
         if not reg_btn:
-            reg_btn = tab.ele('xpath://button[@type="submit" or contains(., "注册")]', timeout=10)
+            reg_btn = tab.ele('xpath://button[@type="submit" or contains(., "注册") or contains(., "Register")]', timeout=10)
         reg_btn.click()
         stage = "capture"
         logger.info("已点击注册按钮")
