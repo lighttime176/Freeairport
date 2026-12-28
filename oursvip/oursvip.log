@@ -354,3 +354,8 @@ RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证�
 2026-12-28 22:34:19,263 - INFO - 准备注册邮箱: b1ttjy777@outlook.com
 2026-12-28 22:34:25,820 - INFO - 邮箱文件夹快照: INBOX:577, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
 2026-12-28 22:34:26,082 - INFO - 已记录各文件夹邮件快照
+2026-12-28 22:36:03,816 - INFO - 站点强制邀请码，开始取得邀请码
+2026-12-28 22:36:03,816 - INFO - 已从环境变量取得邀请码（不记录码值）
+2026-12-28 22:36:03,816 - INFO - 准备注册邮箱: b1ttjy777@outlook.com
+2026-12-28 22:36:13,182 - INFO - 邮箱文件夹快照: INBOX:577, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:4, &i6KWBZCuTvY-:0
+2026-12-28 22:36:13,443 - INFO - 已记录各文件夹邮件快照
