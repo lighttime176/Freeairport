@@ -47,6 +47,7 @@ jobs:
         run: xvfb-run -a python oursvip/oursvip.py
         env:
           OURSIP_HEADLESS: "0"
+          OURSIP_CLOAK: "1"
           ydyp: ${{ secrets.YDYP }}
           OURSIP_INVITE_CODE: ${{ secrets.OURSIP_INVITE_CODE }}
           OURSIP_SEED_EMAIL: ${{ secrets.OURSIP_SEED_EMAIL }}

@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-27-invite7
+版本: 2026-12-28-invite8-cloak
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -459,10 +459,20 @@ def main():
             co.set_argument("--headless=new")
         co.set_argument("--no-sandbox")
         co.set_argument("--disable-gpu")
-        co.set_argument("--disable-blink-features=AutomationControlled")
         co.set_argument("--window-size=1280,900")
-        if os.path.exists("/opt/google/chrome/google-chrome"):
-            co.set_paths(browser_path="/opt/google/chrome/google-chrome")
+        if os.environ.get("OURSIP_CLOAK") == "1":
+            # CloakBrowser: 源码级指纹补丁的 Chromium，试过 Turnstile（invite8）
+            from cloakbrowser import ensure_binary
+            from cloakbrowser.config import get_default_stealth_args
+            cloak_path = ensure_binary()
+            logger.info(f"使用 CloakBrowser 二进制: {cloak_path}")
+            for arg in get_default_stealth_args():
+                co.set_argument(arg)
+            co.set_paths(browser_path=cloak_path)
+        else:
+            co.set_argument("--disable-blink-features=AutomationControlled")
+            if os.path.exists("/opt/google/chrome/google-chrome"):
+                co.set_paths(browser_path="/opt/google/chrome/google-chrome")
 
         browser = ChromiumPage(co)
         tab = browser.latest_tab
