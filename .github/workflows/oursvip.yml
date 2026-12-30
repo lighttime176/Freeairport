@@ -48,6 +48,8 @@ jobs:
         env:
           OURSIP_HEADLESS: "0"
           OURSIP_CLOAK: "1"
+          CLOAKBROWSER_LICENSE_KEY: ${{ secrets.CLOAKBROWSER_LICENSE_KEY }}
+          IPZAN_EXTRACT_URL: ${{ secrets.IPZAN_EXTRACT_URL }}
           ydyp: ${{ secrets.YDYP }}
           OURSIP_INVITE_CODE: ${{ secrets.OURSIP_INVITE_CODE }}
           OURSIP_SEED_EMAIL: ${{ secrets.OURSIP_SEED_EMAIL }}

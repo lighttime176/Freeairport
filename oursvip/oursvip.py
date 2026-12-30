@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-28-invite8-cloak4
+版本: 2026-12-30-invite9-cloak-ipzan
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -469,6 +469,28 @@ def main():
             for arg in get_default_stealth_args():
                 co.set_argument(arg)
             co.set_paths(browser_path=cloak_path)
+            # 品赞国内优质池 IP 作出口（invite9）：GitHub 机房 IP 过不了
+            # Turnstile，换国内设备 IP。提取链接只在 secret 里，不进日志。
+            ipzan_url = os.environ.get("IPZAN_EXTRACT_URL", "").strip()
+            if ipzan_url:
+                import requests as _rq
+                _d = _rq.get(ipzan_url, timeout=20).json()
+                _lst = (_d.get("data") or {}).get("list") or []
+                if _d.get("code") != 0 or not _lst:
+                    raise RuntimeError(f"品赞提取失败 code={_d.get('code')}")
+                _x = _lst[0]
+                # DrissionPage 稳定版 set_proxy 不支持账密，先起本地 pproxy
+                # 桥接注入 Proxy-Authorization，浏览器只连本地无账密端口
+                import subprocess as _sp
+                import time as _t
+                _sp.Popen(
+                    ["pproxy", "-l", "http://127.0.0.1:18080", "-r",
+                     f"http://{_x['account']}:{_x['password']}@{_x['ip']}:{_x['port']}"],
+                    stdout=_sp.DEVNULL, stderr=_sp.DEVNULL,
+                )
+                _t.sleep(2)
+                co.set_proxy("http://127.0.0.1:18080")
+                logger.info(f"已挂品赞代理出口（{_x.get('net', '')}，到期 {_x.get('expired', '')}）")
         else:
             co.set_argument("--disable-blink-features=AutomationControlled")
             if os.path.exists("/opt/google/chrome/google-chrome"):
