@@ -413,3 +413,27 @@ Traceback (most recent call last):
 RuntimeError: 未捕获到 sendEmailVerify 请求（可能触发了人机验证或前端未发包）
 
 2026-12-30 16:24:17,395 - INFO - 浏览器已关闭，主流程结束
+2026-12-31 13:42:48,046 - INFO - 站点强制邀请码，开始取得邀请码
+2026-12-31 13:42:48,047 - INFO - 已从环境变量取得邀请码（不记录码值）
+2026-12-31 13:42:48,047 - INFO - 准备注册邮箱: b1ttjy777@outlook.com
+2026-12-31 13:42:54,457 - INFO - 邮箱文件夹快照: INBOX:603, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:3, &i6KWBZCuTvY-:0
+2026-12-31 13:42:54,667 - INFO - 已记录各文件夹邮件快照
+2026-12-31 13:43:00,020 - INFO - 使用 CloakBrowser 二进制: /home/runner/.cloakbrowser/chromium-146.0.7680.177.5/chrome
+2026-12-31 13:43:02,889 - INFO - 已挂品赞代理出口（移动，到期 1798696380765）
+2026-12-31 13:43:29,823 - ERROR - 脚本执行报错:
+Traceback (most recent call last):
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 564, in main
+    if not select_suffix():
+           ^^^^^^^^^^^^^^^
+  File "/home/runner/work/Freeairport/Freeairport/oursvip/oursvip.py", line 548, in select_suffix
+    tab.ele("css=.n-base-selection-input", timeout=10).click()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/DrissionPage/_elements/none_element.py", line 37, in __getattr__
+    raise ElementNotFoundError(METHOD=self.method, ARGS=self.args)
+DrissionPage.errors.ElementNotFoundError: 
+没有找到元素。
+方法: ele()
+参数: {'locator': 'css=.n-base-selection-input', 'index': 1, 'timeout': 10}
+版本: 4.1.1.4
+
+2026-12-31 13:43:32,545 - INFO - 浏览器已关闭，主流程结束
