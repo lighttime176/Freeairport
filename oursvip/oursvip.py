@@ -3,7 +3,7 @@
 我享云 (service.oursvip.com) 自动注册脚本
 流程：
   浏览器自动化填表 -> 监听发码接口 -> IMAP 收验证码 -> 提交注册 -> 抓取订阅链接 -> 微信推送
-版本: 2026-12-31-invite9b-cloak-old-ipzan
+版本: 2026-12-31-invite9c-bridge-fix
   上游 2026-12-25 中午开启强制邀请码 (guest/comm/config is_invite_force=1)，
   注册页新增「邀请码（必填）」；旧脚本不填邀请码，前端校验不过、注册请求
   根本不发出，表现为 capture 阶段拿不到订阅链接。本版注册前先做邀请码
@@ -479,16 +479,81 @@ def main():
                 if _d.get("code") != 0 or not _lst:
                     raise RuntimeError(f"品赞提取失败 code={_d.get('code')}")
                 _x = _lst[0]
-                # DrissionPage 稳定版 set_proxy 不支持账密，先起本地 pproxy
-                # 桥接注入 Proxy-Authorization，浏览器只连本地无账密端口
-                import subprocess as _sp
-                import time as _t
-                _sp.Popen(
-                    ["pproxy", "-l", "http://127.0.0.1:18080", "-r",
-                     f"http://{_x['account']}:{_x['password']}@{_x['ip']}:{_x['port']}"],
-                    stdout=_sp.DEVNULL, stderr=_sp.DEVNULL,
-                )
-                _t.sleep(2)
+                # DrissionPage 稳定版 set_proxy 不支持账密，起自带本地桥接
+                # 注入 Proxy-Authorization（pproxy 在 runner 上起不来，弃用）
+                import socket as _sock
+                import threading as _th
+                import base64 as _b64
+                import select as _sel
+                _auth = _b64.b64encode(
+                    f"{_x['account']}:{_x['password']}".encode()).decode()
+                _up = (_x['ip'], int(_x['port']))
+                def _handle(_c):
+                    try:
+                        _data = b''
+                        while b'\r\n\r\n' not in _data:
+                            _chunk = _c.recv(65536)
+                            if not _chunk:
+                                return
+                            _data += _chunk
+                        _head, _, _rest = _data.partition(b'\r\n\r\n')
+                        _lines = _head.split(b'\r\n')
+                        _method, _target = _lines[0].split(b' ')[:2]
+                        _u = _sock.create_connection(_up, timeout=15)
+                        if _method == b'CONNECT':
+                            _u.sendall(b'CONNECT ' + _target + b' HTTP/1.1\r\nHost: '
+                                       + _target + b'\r\nProxy-Authorization: Basic '
+                                       + _auth.encode() + b'\r\n\r\n')
+                            _resp = b''
+                            while b'\r\n\r\n' not in _resp:
+                                _chunk = _u.recv(65536)
+                                if not _chunk:
+                                    break
+                                _resp += _chunk
+                            if b' 200' not in _resp.split(b'\r\n')[0]:
+                                _c.sendall(b'HTTP/1.1 502 Bad Gateway\r\n\r\n')
+                                return
+                            _c.sendall(b'HTTP/1.1 200 Connection Established\r\n\r\n')
+                            if _rest:
+                                _u.sendall(_rest)
+                        else:
+                            _lines.insert(1, b'Proxy-Authorization: Basic '
+                                          + _auth.encode())
+                            _u.sendall(b'\r\n'.join(_lines) + b'\r\n\r\n' + _rest)
+                        while True:
+                            _r, _, _ = _sel.select([_c, _u], [], [], 60)
+                            if not _r:
+                                break
+                            for _s in _r:
+                                _chunk = _s.recv(65536)
+                                if not _chunk:
+                                    raise ConnectionError
+                                (_u if _s is _c else _c).sendall(_chunk)
+                    except Exception:
+                        pass
+                    finally:
+                        try:
+                            _c.close()
+                        except Exception:
+                            pass
+                _srv = _sock.socket()
+                _srv.setsockopt(_sock.SOL_SOCKET, _sock.SO_REUSEADDR, 1)
+                _srv.bind(('127.0.0.1', 18080))
+                _srv.listen(50)
+                def _accept():
+                    while True:
+                        _conn, _ = _srv.accept()
+                        _th.Thread(target=_handle, args=(_conn,),
+                                   daemon=True).start()
+                _th.Thread(target=_accept, daemon=True).start()
+                # 预检：经桥接测出口，通不了就明确报错，不进注册流程
+                try:
+                    _chk = _rq.get('https://api.ipify.org', timeout=20,
+                                   proxies={'http': 'http://127.0.0.1:18080',
+                                            'https': 'http://127.0.0.1:18080'})
+                    logger.info(f"品赞代理预检出口: {_chk.text.strip()[:45]}")
+                except Exception as _e:
+                    raise RuntimeError(f"品赞代理隧道不通（预检失败）: {type(_e).__name__}")
                 co.set_proxy("http://127.0.0.1:18080")
                 logger.info(f"已挂品赞代理出口（{_x.get('net', '')}，到期 {_x.get('expired', '')}）")
         else:

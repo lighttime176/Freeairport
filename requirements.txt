@@ -8,4 +8,3 @@ zxing-cpp>=2.2.0
 pillow>=10.0.0
 cloakbrowser==0.5.12
 playwright==1.52.0
-pproxy
