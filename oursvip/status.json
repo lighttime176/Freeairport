@@ -1,7 +1,7 @@
 {
-  "result": "failed",
-  "stage": "other",
+  "result": "success",
+  "stage": "manual-browser",
   "used_number": 15,
-  "seed_number": 11,
-  "time": "2026-12-31T05:47:24.764770+00:00"
+  "seed_number": 15,
+  "time": "2026-12-31T12:21:28.169982+00:00"
 }
