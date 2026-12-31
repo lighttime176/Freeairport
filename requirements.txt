@@ -6,6 +6,6 @@ opencv-python
 opencv-python-headless
 zxing-cpp>=2.2.0
 pillow>=10.0.0
-cloakbrowser>=0.7
-playwright>=1.53,<1.66
+cloakbrowser<0.7
+playwright<1.53
 pproxy
