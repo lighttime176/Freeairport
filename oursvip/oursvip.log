@@ -437,3 +437,9 @@ DrissionPage.errors.ElementNotFoundError:
 版本: 4.1.1.4
 
 2026-12-31 13:43:32,545 - INFO - 浏览器已关闭，主流程结束
+2026-12-31 13:47:06,653 - INFO - 站点强制邀请码，开始取得邀请码
+2026-12-31 13:47:06,653 - INFO - 已从环境变量取得邀请码（不记录码值）
+2026-12-31 13:47:06,653 - INFO - 准备注册邮箱: b1ttjy777@outlook.com
+2026-12-31 13:47:16,465 - INFO - 邮箱文件夹快照: INBOX:603, &g0l6P3ux-:0, &XfJT0ZAB-:0, &XfJSIJZk-:88, &V4NXPpCuTvY-:3, &dcVr0mWHTvZZOQ-:0, &Xn9USpCuTvY-:3, &i6KWBZCuTvY-:0
+2026-12-31 13:47:16,687 - INFO - 已记录各文件夹邮件快照
+2026-12-31 13:47:22,939 - INFO - 使用 CloakBrowser 二进制: /home/runner/.cloakbrowser/chromium-146.0.7680.177.5/chrome
